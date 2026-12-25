@@ -1,0 +1,700 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum Phase { Lobby, Play, Pause, Dead }
+
+// 主控：状态机 / 输入 / HUD / 生成
+public class GameBoot : MonoBehaviour
+{
+    public static GameBoot I;
+
+    public Phase phase = Phase.Lobby;
+    public Camera cam;
+    public PlayerRig player;
+
+    public string mapId = "island";
+    string selectedId = "island";
+    Transform worldRoot;
+    readonly List<Enemy> enemies = new List<Enemy>();
+
+    public int kills;
+    public int deaths;
+    public float timeLeft = 300f;
+    public bool vibrateOn = true;
+
+    float hitMarkerT;
+    float hurtT;
+    float lastVib;
+    string toast = "";
+    float toastT;
+
+    // 输入状态
+    int joyId = -1;
+    Vector2 joyOrigin;
+    Vector2 joyNow;
+    int lookId = -1;
+    Vector2 lookPrev;
+    int fireId = -1;
+    bool fireHeld;
+    bool crouchHeld;
+    bool jumpQueued;
+
+    // UI 布局
+    float uiScale = 1f;
+    float uiW = 1280f;
+    Rect rCard1, rCard2, rStart, rVib, rPause, rFire, rJump, rReload, rCrouch, rJoy, rResume, rRetry, rLobby, rRetry2, rLobby2;
+    Vector2 joyCenter;
+
+    GUIStyle sTitle, sSub, sBig, sMid, sSmall, sBtn, sCenter, sLeft;
+    bool stylesReady;
+
+    void Awake()
+    {
+        I = this;
+        Application.targetFrameRate = 60;
+        QualitySettings.vSyncCount = 0;
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        CreateCamera();
+        UpdateLayout();
+    }
+
+    void CreateCamera()
+    {
+        var go = new GameObject("MainCamera");
+        go.tag = "MainCamera";
+        cam = go.AddComponent<Camera>();
+        cam.fieldOfView = 74f;
+        cam.nearClipPlane = 0.05f;
+        cam.farClipPlane = 420f;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.56f, 0.70f, 0.80f);
+        go.transform.position = new Vector3(0f, 1.6f, 26f);
+    }
+
+    /* ---------------- 开局 / 重置 ---------------- */
+
+    public void StartGame(string id)
+    {
+        mapId = id;
+        var spec = World.Get(id);
+
+        if (worldRoot != null) Destroy(worldRoot.gameObject);
+        for (int i = 0; i < enemies.Count; i++) if (enemies[i] != null) Destroy(enemies[i].gameObject);
+        enemies.Clear();
+        if (player != null) { player.cam = null; player.enabled = false; Destroy(player.gameObject); }
+
+        cam.backgroundColor = spec.sky;
+        cam.transform.rotation = Quaternion.identity;
+        worldRoot = World.Build(spec, null);
+
+        // 玩家
+        var go = new GameObject("Player");
+        go.transform.position = spec.spawns[0];
+        var cc = go.AddComponent<CharacterController>();
+        cc.height = 1.8f;
+        cc.radius = 0.4f;
+        cc.center = new Vector3(0f, 0.9f, 0f);
+        cc.slopeLimit = 50f;
+        cc.stepOffset = 0.4f;
+
+        var rig = go.AddComponent<PlayerRig>();
+        rig.cc = cc;
+        rig.cam = cam;
+        rig.yaw = 180f;
+        player = rig;
+
+        cam.transform.position = go.transform.position + Vector3.up * 1.62f;
+        cam.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+        kills = 0;
+        deaths = 0;
+        timeLeft = 300f;
+        fireHeld = false;
+        crouchHeld = false;
+        joyId = -1;
+        lookId = -1;
+        fireId = -1;
+
+        SpawnWave(spec);
+        phase = Phase.Play;
+        Time.timeScale = 1f;
+        ShowToast(spec.title + " · " + "开始");
+    }
+
+    void SpawnWave(MapSpec spec)
+    {
+        for (int i = 1; i < spec.spawns.Length && i <= 6; i++)
+        {
+            var e = Enemy.Spawn(spec.spawns[i] + Vector3.up * 0.1f, worldRoot, player.transform, new Color(0.72f, 0.32f, 0.28f));
+            enemies.Add(e);
+        }
+    }
+
+    int AliveCount()
+    {
+        int n = 0;
+        for (int i = 0; i < enemies.Count; i++) if (enemies[i] != null && !enemies[i].dead) n++;
+        return n;
+    }
+
+    void RespawnTick()
+    {
+        if (phase != Phase.Play) return;
+        if (AliveCount() >= 6) return;
+        var spec = World.Get(mapId);
+        int idx = Random.Range(1, spec.spawns.Length);
+        var e = Enemy.Spawn(spec.spawns[idx] + Vector3.up * 0.1f, worldRoot, player.transform, new Color(0.72f, 0.32f, 0.28f));
+        enemies.Add(e);
+    }
+
+    public void RespawnPlayer()
+    {
+        if (player == null) return;
+        var spec = World.Get(mapId);
+        player.transform.position = spec.spawns[0] + Vector3.up * 0.2f;
+    }
+
+    /* ---------------- 回调 ---------------- */
+
+    public void OnPlayerShot()
+    {
+        Vibrate();
+    }
+
+    public void OnPlayerHurt(float dmg)
+    {
+        hurtT = Mathf.Min(1f, hurtT + dmg * 0.05f);
+        Vibrate();
+    }
+
+    public void OnHitMarker()
+    {
+        hitMarkerT = 0.14f;
+    }
+
+    public void OnReloadStart()
+    {
+        ShowToast("换弹中…");
+    }
+
+    public void OnPlayerDead()
+    {
+        deaths++;
+        phase = Phase.Dead;
+        Time.timeScale = 0f;
+    }
+
+    public void OnEnemyKilled(Enemy e)
+    {
+        kills++;
+        Vibrate();
+        ShowToast("击杀 +1  合击 " + kills);
+    }
+
+    void Vibrate()
+    {
+        if (!vibrateOn) return;
+        if (Time.unscaledTime - lastVib < 0.16f) return;
+        lastVib = Time.unscaledTime;
+        try { Handheld.Vibrate(); } catch { }
+    }
+
+    void ShowToast(string s)
+    {
+        toast = s;
+        toastT = 1.6f;
+    }
+
+    /* ---------------- 布局 ---------------- */
+
+    void UpdateLayout()
+    {
+        uiScale = Mathf.Max(0.4f, Screen.height / 720f);
+        uiW = Screen.width / uiScale;
+
+        float cw = Mathf.Min(340f, (uiW - 130f) * 0.5f);
+        float cx = uiW * 0.5f;
+        rCard1 = new Rect(cx - cw - 16f, 250f, cw, 200f);
+        rCard2 = new Rect(cx + 16f, 250f, cw, 200f);
+        rStart = new Rect(cx - 150f, 490f, 300f, 68f);
+        rVib = new Rect(cx - 150f, 574f, 300f, 46f);
+
+        rFire = new Rect(uiW - 215f, 500f, 175f, 175f);
+        rJump = new Rect(uiW - 410f, 520f, 104f, 104f);
+        rReload = new Rect(uiW - 410f, 400f, 104f, 104f);
+        rCrouch = new Rect(uiW - 250f, 356f, 104f, 104f);
+        rPause = new Rect(uiW - 76f, 22f, 52f, 52f);
+
+        joyCenter = new Vector2(160f, 560f);
+        rJoy = new Rect(joyCenter.x - 105f, joyCenter.y - 105f, 210f, 210f);
+
+        rResume = new Rect(cx - 150f, 420f, 300f, 64f);
+        rRetry = new Rect(cx - 150f, 496f, 300f, 64f);
+        rLobby = new Rect(cx - 150f, 572f, 300f, 64f);
+        rRetry2 = new Rect(cx - 150f, 470f, 300f, 64f);
+        rLobby2 = new Rect(cx - 150f, 546f, 300f, 64f);
+    }
+
+    Vector2 ScreenToUi(Vector2 screenPos)
+    {
+        return new Vector2(screenPos.x / uiScale, (Screen.height - screenPos.y) / uiScale);
+    }
+
+    /* ---------------- 输入 ---------------- */
+
+    void Update()
+    {
+        UpdateLayout();
+        float dt = Time.unscaledDeltaTime;
+
+        if (hitMarkerT > 0f) hitMarkerT -= dt;
+        if (hurtT > 0f) hurtT = Mathf.Max(0f, hurtT - dt * 1.6f);
+        if (toastT > 0f) toastT -= dt;
+
+        if (Input.GetMouseButtonDown(0))
+        {
+            Vector2 p = ScreenToUi(Input.mousePosition);
+            if (phase == Phase.Lobby) TapLobby(p);
+            else if (phase == Phase.Pause) TapPause(p);
+            else if (phase == Phase.Dead) TapDead(p);
+        }
+
+        if (phase == Phase.Lobby) return;
+        if (phase == Phase.Pause || phase == Phase.Dead) return;
+
+        // 触屏
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            var t = Input.touches[i];
+            Vector2 p = ScreenToUi(t.position);
+            switch (t.phase)
+            {
+                case TouchPhase.Began: TouchDown(t.fingerId, p); break;
+                case TouchPhase.Moved:
+                case TouchPhase.Stationary: TouchMove(t.fingerId, p); break;
+                default: TouchUp(t.fingerId); break;
+            }
+        }
+
+#if UNITY_EDITOR || UNITY_STANDALONE
+        DesktopInput();
+#endif
+
+        // 应用移动
+        if (player != null)
+        {
+            Vector2 mv = Vector2.zero;
+            if (joyId >= 0)
+            {
+                Vector2 d = (joyNow - joyOrigin) / 85f;
+                mv = Vector2.ClampMagnitude(d, 1f);
+            }
+            player.moveInput = mv;
+            player.sprint = mv.magnitude > 0.86f;
+            player.crouch = crouchHeld;
+
+            if (jumpQueued) { player.Jump(); jumpQueued = false; }
+            if (fireHeld) player.TryFire();
+        }
+
+        // 计时
+        if (phase == Phase.Play)
+        {
+            timeLeft -= Time.deltaTime;
+            if (timeLeft <= 0f)
+            {
+                timeLeft = 0f;
+                phase = Phase.Dead;
+                Time.timeScale = 0f;
+            }
+        }
+
+        if (Time.frameCount % 90 == 0) RespawnTick();
+    }
+
+    void TouchDown(int id, Vector2 p)
+    {
+        if (rPause.Contains(p)) { PauseGame(); return; }
+        if (rFire.Contains(p)) { fireId = id; fireHeld = true; return; }
+        if (rJump.Contains(p)) { jumpQueued = true; return; }
+        if (rReload.Contains(p)) { if (player != null) player.Reload(); return; }
+        if (rCrouch.Contains(p)) { crouchHeld = !crouchHeld; return; }
+
+        if (p.x < uiW * 0.42f && p.y > 330f)
+        {
+            if (joyId < 0) { joyId = id; joyOrigin = p; joyNow = p; }
+            return;
+        }
+        if (lookId < 0) { lookId = id; lookPrev = p; }
+    }
+
+    void TouchMove(int id, Vector2 p)
+    {
+        if (id == joyId) { joyNow = p; return; }
+        if (id == lookId)
+        {
+            Vector2 d = p - lookPrev;
+            lookPrev = p;
+            if (player != null) player.AddLook(d.x, d.y);
+        }
+    }
+
+    void TouchUp(int id)
+    {
+        if (id == joyId) { joyId = -1; }
+        if (id == lookId) { lookId = -1; }
+        if (id == fireId) { fireId = -1; fireHeld = false; }
+    }
+
+    void DesktopInput()
+    {
+        if (player == null) return;
+        float h = 0f, v = 0f;
+        if (Input.GetKey(KeyCode.A)) h -= 1f;
+        if (Input.GetKey(KeyCode.D)) h += 1f;
+        if (Input.GetKey(KeyCode.W)) v += 1f;
+        if (Input.GetKey(KeyCode.S)) v -= 1f;
+
+        if (joyId < 0)
+        {
+            player.moveInput = new Vector2(h, v);
+            player.sprint = Input.GetKey(KeyCode.LeftShift);
+            player.crouch = crouchHeld || Input.GetKey(KeyCode.LeftControl);
+        }
+
+        if (lookId < 0 && Input.GetMouseButton(1))
+        {
+            player.AddLook(Input.GetAxisRaw("Mouse X") * 6f, Input.GetAxisRaw("Mouse Y") * 6f);
+        }
+        if (Input.GetMouseButton(0) && fireId < 0 && !rFire.Contains(ScreenToUi(Input.mousePosition)))
+        {
+            player.TryFire();
+        }
+        if (Input.GetKeyDown(KeyCode.Space)) player.Jump();
+        if (Input.GetKeyDown(KeyCode.R)) player.Reload();
+    }
+
+    void TapLobby(Vector2 p)
+    {
+        if (rCard1.Contains(p)) { selectedId = World.All[0].id; return; }
+        if (rCard2.Contains(p)) { selectedId = World.All[1].id; return; }
+        if (rVib.Contains(p)) { vibrateOn = !vibrateOn; return; }
+        if (rStart.Contains(p)) StartGame(selectedId);
+    }
+
+    void PauseGame()
+    {
+        if (phase != Phase.Play) return;
+        phase = Phase.Pause;
+        Time.timeScale = 0f;
+        fireHeld = false;
+        joyId = -1;
+        lookId = -1;
+    }
+
+    void ResumeGame()
+    {
+        phase = Phase.Play;
+        Time.timeScale = 1f;
+    }
+
+    void BackToLobby()
+    {
+        Time.timeScale = 1f;
+        phase = Phase.Lobby;
+        if (worldRoot != null) Destroy(worldRoot.gameObject);
+        worldRoot = null;
+        for (int i = 0; i < enemies.Count; i++) if (enemies[i] != null) Destroy(enemies[i].gameObject);
+        enemies.Clear();
+        if (player != null) { player.cam = null; player.enabled = false; Destroy(player.gameObject); }
+        player = null;
+    }
+
+    void TapPause(Vector2 p)
+    {
+        if (rResume.Contains(p)) ResumeGame();
+        else if (rRetry.Contains(p)) StartGame(mapId);
+        else if (rLobby.Contains(p)) BackToLobby();
+    }
+
+    void TapDead(Vector2 p)
+    {
+        if (rRetry2.Contains(p)) StartGame(mapId);
+        else if (rLobby2.Contains(p)) BackToLobby();
+    }
+
+    /* ---------------- 绘制 ---------------- */
+
+    void EnsureStyles()
+    {
+        if (stylesReady) return;
+        sTitle = new GUIStyle(GUI.skin.label);
+        sTitle.fontSize = 64;
+        sTitle.fontStyle = FontStyle.Bold;
+        sTitle.alignment = TextAnchor.MiddleCenter;
+
+        sSub = new GUIStyle(GUI.skin.label);
+        sSub.fontSize = 20;
+        sSub.alignment = TextAnchor.MiddleCenter;
+
+        sBig = new GUIStyle(GUI.skin.label);
+        sBig.fontSize = 30;
+        sBig.fontStyle = FontStyle.Bold;
+        sBig.alignment = TextAnchor.MiddleCenter;
+
+        sMid = new GUIStyle(GUI.skin.label);
+        sMid.fontSize = 22;
+        sMid.alignment = TextAnchor.MiddleCenter;
+
+        sSmall = new GUIStyle(GUI.skin.label);
+        sSmall.fontSize = 16;
+        sSmall.alignment = TextAnchor.MiddleCenter;
+
+        sBtn = new GUIStyle(GUI.skin.label);
+        sBtn.fontSize = 26;
+        sBtn.fontStyle = FontStyle.Bold;
+        sBtn.alignment = TextAnchor.MiddleCenter;
+
+        sCenter = new GUIStyle(GUI.skin.label);
+        sCenter.fontSize = 18;
+        sCenter.alignment = TextAnchor.MiddleCenter;
+
+        sLeft = new GUIStyle(GUI.skin.label);
+        sLeft.fontSize = 18;
+        sLeft.alignment = TextAnchor.MiddleLeft;
+
+        stylesReady = true;
+    }
+
+    static void Fill(Rect r, Color c)
+    {
+        var old = GUI.color;
+        GUI.color = c;
+        GUI.DrawTexture(r, Kit.White);
+        GUI.color = old;
+    }
+
+    static void Disc(Rect r, Color c)
+    {
+        var old = GUI.color;
+        GUI.color = c;
+        GUI.DrawTexture(r, Kit.CircleTex);
+        GUI.color = old;
+    }
+
+    void OnGUI()
+    {
+        EnsureStyles();
+        UpdateLayout();
+        GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(uiScale, uiScale, 1f));
+
+        if (phase == Phase.Lobby) DrawLobby();
+        else
+        {
+            DrawHud();
+            if (phase == Phase.Pause) DrawPause();
+            if (phase == Phase.Dead) DrawDead();
+        }
+    }
+
+    void DrawLobby()
+    {
+        Fill(new Rect(0, 0, uiW, 720f), new Color(0.04f, 0.06f, 0.05f, 1f));
+        Fill(new Rect(0, 0, uiW, 720f), new Color(0.09f, 0.35f, 0.22f, 0.12f));
+
+        var tCol = new Color(0.33f, 0.90f, 0.58f);
+        var tx = new GUIStyle(sTitle);
+        tx.normal.textColor = tCol;
+        GUI.Label(new Rect(0, 70f, uiW, 80f), "COVEPVP", tx);
+
+        var sb = new GUIStyle(sSub);
+        sb.normal.textColor = new Color(0.75f, 0.82f, 0.78f);
+        GUI.Label(new Rect(0, 152f, uiW, 30f), "原生 Unity 版 · 74×74 外场 · 触屏操作", sb);
+
+        DrawCard(rCard1, World.All[0].title, World.All[0].tip, selectedId == World.All[0].id);
+        DrawCard(rCard2, World.All[1].title, World.All[1].tip, selectedId == World.All[1].id);
+
+        Fill(rStart, new Color(0.20f, 0.72f, 0.44f, 1f));
+        var bt = new GUIStyle(sBtn);
+        bt.normal.textColor = new Color(0.02f, 0.10f, 0.06f);
+        GUI.Label(rStart, "开始游戏", bt);
+
+        Fill(rVib, new Color(1f, 1f, 1f, 0.08f));
+        var vt = new GUIStyle(sMid);
+        vt.normal.textColor = vibrateOn ? new Color(0.55f, 0.95f, 0.70f) : new Color(0.6f, 0.62f, 0.6f);
+        GUI.Label(rVib, vibrateOn ? "震动反馈：开" : "震动反馈：关", vt);
+
+        var tip = new GUIStyle(sSmall);
+        tip.normal.textColor = new Color(0.55f, 0.62f, 0.58f);
+        GUI.Label(new Rect(0, 646f, uiW, 26f), "左半屏拖动移动 · 右半屏拖动转向 · 右下开火 · 长按连发", tip);
+    }
+
+    void DrawCard(Rect r, string title, string tip, bool on)
+    {
+        Fill(r, on ? new Color(0.16f, 0.45f, 0.30f, 0.95f) : new Color(1f, 1f, 1f, 0.06f));
+        if (on) Fill(new Rect(r.x, r.y, r.width, 4f), new Color(0.35f, 0.90f, 0.60f, 1f));
+
+        var h = new GUIStyle(sBig);
+        h.normal.textColor = on ? Color.white : new Color(0.8f, 0.84f, 0.81f);
+        GUI.Label(new Rect(r.x, r.y + 26f, r.width, 40f), title, h);
+
+        var p = new GUIStyle(sSmall);
+        p.normal.textColor = new Color(0.78f, 0.83f, 0.80f);
+        p.wordWrap = true;
+        GUI.Label(new Rect(r.x + 18f, r.y + 78f, r.width - 36f, 100f), tip, p);
+    }
+
+    void DrawHud()
+    {
+        // 受伤泛红
+        if (hurtT > 0.01f) Fill(new Rect(0, 0, uiW, 720f), new Color(0.8f, 0.1f, 0.1f, hurtT * 0.30f));
+
+        if (player == null) return;
+
+        // 血条
+        float hpR = Mathf.Clamp01(player.hp / player.hpMax);
+        float arR = Mathf.Clamp01(player.armor / player.armorMax);
+        Fill(new Rect(36f, 36f, 300f, 20f), new Color(0f, 0f, 0f, 0.45f));
+        Fill(new Rect(36f, 36f, 300f * hpR, 20f), Color.Lerp(new Color(0.9f, 0.25f, 0.2f), new Color(0.35f, 0.9f, 0.5f), hpR));
+        Fill(new Rect(36f, 62f, 300f, 14f), new Color(0f, 0f, 0f, 0.40f));
+        Fill(new Rect(36f, 62f, 300f * arR, 14f), new Color(0.35f, 0.65f, 0.95f));
+
+        var lb = new GUIStyle(sLeft);
+        lb.normal.textColor = Color.white;
+        GUI.Label(new Rect(44f, 32f, 300f, 26f), "生命 " + Mathf.CeilToInt(player.hp) + "  护甲 " + Mathf.CeilToInt(player.armor), lb);
+
+        // 计时
+        int mm = Mathf.FloorToInt(timeLeft / 60f);
+        int ss = Mathf.FloorToInt(timeLeft % 60f);
+        var tm = new GUIStyle(sBig);
+        tm.normal.textColor = timeLeft < 30f ? new Color(1f, 0.55f, 0.45f) : Color.white;
+        GUI.Label(new Rect(uiW * 0.5f - 90f, 26f, 180f, 40f), string.Format("{0:00}:{1:00}", mm, ss), tm);
+
+        // 击杀
+        var kl = new GUIStyle(sMid);
+        kl.normal.textColor = new Color(0.85f, 0.92f, 0.88f);
+        GUI.Label(new Rect(uiW - 300f, 26f, 200f, 30f), "击杀 " + kills, kl);
+
+        // 暂停
+        Disc(rPause, new Color(0f, 0f, 0f, 0.35f));
+        var pb = new GUIStyle(sCenter);
+        pb.normal.textColor = Color.white;
+        GUI.Label(rPause, "II", pb);
+
+        // 准星
+        var cx = uiW * 0.5f;
+        var cy = 360f;
+        Fill(new Rect(cx - 1.5f, cy - 14f, 3f, 10f), Color.white);
+        Fill(new Rect(cx - 1.5f, cy + 4f, 3f, 10f), Color.white);
+        Fill(new Rect(cx - 14f, cy - 1.5f, 10f, 3f), Color.white);
+        Fill(new Rect(cx + 4f, cy - 1.5f, 10f, 3f), Color.white);
+
+        // 命中标记
+        if (hitMarkerT > 0f)
+        {
+            var c = new Color(1f, 0.9f, 0.5f, Mathf.Clamp01(hitMarkerT / 0.14f));
+            Fill(new Rect(cx - 16f, cy - 16f, 10f, 3f), c);
+            Fill(new Rect(cx + 6f, cy - 16f, 10f, 3f), c);
+            Fill(new Rect(cx - 16f, cy + 13f, 10f, 3f), c);
+            Fill(new Rect(cx + 6f, cy + 13f, 10f, 3f), c);
+        }
+
+        // 摇杆
+        Disc(rJoy, new Color(1f, 1f, 1f, 0.08f));
+        Disc(new Rect(joyCenter.x - 55f, joyCenter.y - 55f, 110f, 110f), new Color(1f, 1f, 1f, 0.10f));
+        Vector2 knob = joyCenter;
+        if (joyId >= 0)
+        {
+            Vector2 d = Vector2.ClampMagnitude(joyNow - joyOrigin, 85f);
+            knob = joyOrigin + d;
+        }
+        Disc(new Rect(knob.x - 34f, knob.y - 34f, 68f, 68f), new Color(0.45f, 0.95f, 0.68f, 0.75f));
+
+        // 开火
+        Disc(rFire, new Color(0.85f, 0.28f, 0.24f, fireHeld ? 0.85f : 0.55f));
+        var fb = new GUIStyle(sBtn);
+        fb.normal.textColor = Color.white;
+        GUI.Label(rFire, "开火", fb);
+
+        // 其它按钮
+        DrawBtn(rJump, "跳跃", new Color(0.2f, 0.55f, 0.85f, 0.5f));
+        DrawBtn(rReload, "换弹", new Color(0.5f, 0.5f, 0.55f, 0.5f));
+        DrawBtn(rCrouch, crouchHeld ? "站起" : "下蹲", new Color(0.5f, 0.5f, 0.55f, crouchHeld ? 0.8f : 0.45f));
+
+        // 弹药
+        var am = new GUIStyle(sBig);
+        am.normal.textColor = player.mag == 0 ? new Color(1f, 0.45f, 0.4f) : Color.white;
+        GUI.Label(new Rect(uiW - 470f, 650f, 300f, 44f), player.mag + " / " + player.reserve, am);
+
+        if (player.Reloading)
+        {
+            float rr = 1f - Mathf.Clamp01(player.ReloadLeft / 1.85f);
+            Fill(new Rect(cx - 110f, 470f, 220f, 10f), new Color(0f, 0f, 0f, 0.5f));
+            Fill(new Rect(cx - 110f, 470f, 220f * rr, 10f), new Color(0.45f, 0.9f, 0.7f, 1f));
+        }
+
+        if (toastT > 0f)
+        {
+            var ts = new GUIStyle(sMid);
+            ts.normal.textColor = new Color(1f, 1f, 1f, Mathf.Clamp01(toastT));
+            GUI.Label(new Rect(0, 610f, uiW, 30f), toast, ts);
+        }
+    }
+
+    void DrawBtn(Rect r, string label, Color c)
+    {
+        Disc(r, c);
+        var st = new GUIStyle(sMid);
+        st.normal.textColor = Color.white;
+        GUI.Label(r, label, st);
+    }
+
+    void DrawOverlay()
+    {
+        Fill(new Rect(0, 0, uiW, 720f), new Color(0.02f, 0.04f, 0.03f, 0.78f));
+    }
+
+    void DrawPause()
+    {
+        DrawOverlay();
+        var h = new GUIStyle(sTitle);
+        h.normal.textColor = Color.white;
+        GUI.Label(new Rect(0, 260f, uiW, 70f), "已暂停", h);
+
+        Fill(rResume, new Color(0.20f, 0.72f, 0.44f, 1f));
+        var b = new GUIStyle(sBtn);
+        b.normal.textColor = new Color(0.02f, 0.10f, 0.06f);
+        GUI.Label(rResume, "继续游戏", b);
+
+        Fill(rRetry, new Color(1f, 1f, 1f, 0.10f));
+        var b2 = new GUIStyle(sBtn);
+        b2.normal.textColor = Color.white;
+        GUI.Label(rRetry, "重新开始", b2);
+
+        Fill(rLobby, new Color(1f, 1f, 1f, 0.10f));
+        GUI.Label(rLobby, "返回大厅", b2);
+    }
+
+    void DrawDead()
+    {
+        DrawOverlay();
+        var h = new GUIStyle(sTitle);
+        h.normal.textColor = player != null && !player.alive ? new Color(1f, 0.45f, 0.4f) : Color.white;
+        string t = (player != null && !player.alive) ? "已被击倒" : "时间到";
+        GUI.Label(new Rect(0, 250f, uiW, 70f), t, h);
+
+        var st = new GUIStyle(sMid);
+        st.normal.textColor = new Color(0.85f, 0.9f, 0.87f);
+        GUI.Label(new Rect(0, 336f, uiW, 30f), "本局击杀 " + kills + " · 命中 " + (player != null ? player.hits : 0) + " / " + (player != null ? player.shots : 0), st);
+
+        Fill(rRetry2, new Color(0.20f, 0.72f, 0.44f, 1f));
+        var b = new GUIStyle(sBtn);
+        b.normal.textColor = new Color(0.02f, 0.10f, 0.06f);
+        GUI.Label(rRetry2, "再来一局", b);
+
+        Fill(rLobby2, new Color(1f, 1f, 1f, 0.10f));
+        var b2 = new GUIStyle(sBtn);
+        b2.normal.textColor = Color.white;
+        GUI.Label(rLobby2, "返回大厅", b2);
+    }
+}

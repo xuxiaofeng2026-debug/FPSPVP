@@ -1,22 +1,26 @@
 # COVEPVP / FPSPVP
 
-## 这是什么
-一个 **Three.js 网页 3D 射击游戏** + 一个 **安卓 WebView 壳**，由 GitHub Actions 自动打成 APK。
+安卓安装包，两种实现并存：
 
-游戏本体在 `game/`，安卓壳在 `app/`（立项包名 `xin.glmegf.covepvp`）。
+## 1) `unity/` —— Unity 原生版（当前主线）
+- Unity **2022.3.22f1** 工程，纯 C# 程序化生成场景（无美术资源依赖）
+- 74×74 外场，两张地图：海岛前哨 / 沙漠遗迹
+- 触屏操作：左半屏摇杆、右半屏转向、右下开火/跳跃/换弹/下蹲
+- 射击命中判定、敌人 AI、血条护甲、计时、击杀统计、**震动反馈**（可开关）
+- GitHub Actions 自动出包：`构建 Unity APK` 工作流 → Release `latest` 里的 `COVEPVP-unity-3.1.0.apk`
 
-## 自动出包
-推送到 `main` 或手动运行 `构建 APK` 工作流：
-- 产物：`COVEPVP-3.0.56.apk`（Debug 签名，可直接安装）
-- 自动发布到本仓库 Release `latest`，官网下载区会自动出现按钮
+## 2) `game/` + `app/` —— 网页版 WebView 壳（备用）
+Three.js 网页游戏 + 安卓 WebView 壳，见 `game/index.html`。
 
-## 本地看网页版
-直接用浏览器打开 `game/index.html`，或访问 https://glmegf-ef.xin/COVEPVP/game/index.html
+## 构建
+推送到 main（改到 `unity/**` 时触发），或手动 Run workflow。
+需要 Secrets：`UNITY_LICENSE`（Unity 个人版 .ulf 全文）、`UNITY_EMAIL`、`UNITY_PASSWORD`。
 
 ## 地图
-- 海岛前哨（默认）
-- 沙漠遗迹（大厅切换，选择会记住）
+| id | 名称 | 特点 |
+|---|---|---|
+| island | 海岛前哨 | 建筑群 + 金属掩体，中近距离 |
+| desert | 沙漠遗迹 | 土坯建筑 + 中央高塔，远距离 |
 
-## 安装注意
-Debug 签名安装时手机可能提示「未知来源」，允许即可。
-要上架或长期分发，需要用你自己的 keystore 签 release 包。
+## 官网
+https://glmegf-ef.xin/COVEPVP

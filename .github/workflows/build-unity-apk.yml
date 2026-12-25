@@ -1,0 +1,65 @@
+name: 构建 Unity APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'unity/**'
+      - '.github/workflows/build-unity-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: 腾出磁盘空间
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk || true
+
+      - uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: Library-Android-${{ hashFiles('unity/Packages/**', 'unity/ProjectSettings/**') }}
+          restore-keys: Library-Android-
+
+      - name: Unity 构建 Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          targetPlatform: Android
+          buildMethod: BuildAndroid.Build
+          androidExportType: androidPackage
+
+      - name: 查看产物
+        run: ls -lh build/Android || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COVEPVP-unity-apk
+          path: build/Android/*.apk
+
+      - name: 发布到 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          cp build/Android/COVEPVP.apk COVEPVP-unity-3.1.0.apk
+          if ! gh release view latest --repo "$REPO" >/dev/null 2>&1; then
+            gh release create latest --repo "$REPO" --title "COVEPVP 最新安装包" --notes "Unity 原生版 APK（GitHub Actions 自动构建）"
+          fi
+          gh release view latest --repo "$REPO" --json assets -q '.assets[].name' | grep -i '\.apk$' | while read -r n; do
+            gh release delete-asset latest "$n" -y --repo "$REPO" || true
+          done
+          gh release upload latest COVEPVP-unity-3.1.0.apk --clobber --repo "$REPO"
