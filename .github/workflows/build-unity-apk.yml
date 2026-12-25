@@ -42,12 +42,12 @@ jobs:
           androidExportType: androidPackage
 
       - name: 查看产物
-        run: ls -lh build/Android || true
+        run: ls -lh unity/build/Android || true
 
       - uses: actions/upload-artifact@v4
         with:
           name: COVEPVP-unity-apk
-          path: build/Android/*.apk
+          path: unity/build/Android/*.apk
 
       - name: 发布到 Release
         env:
@@ -55,7 +55,9 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -e
-          cp build/Android/COVEPVP.apk COVEPVP-unity-3.1.0.apk
+          APK=$(find unity/build -name '*.apk' | head -n1)
+          echo "使用产物: $APK"
+          cp "$APK" COVEPVP-unity-3.1.0.apk
           if ! gh release view latest --repo "$REPO" >/dev/null 2>&1; then
             gh release create latest --repo "$REPO" --title "COVEPVP 最新安装包" --notes "Unity 原生版 APK（GitHub Actions 自动构建）"
           fi
