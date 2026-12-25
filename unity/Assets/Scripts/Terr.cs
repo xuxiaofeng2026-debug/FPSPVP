@@ -1,19 +1,22 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 程序化地形：高度场 → 网格 → 采样。海平面 0，陆地 3~30 米，内陆湖与海湾为负高度。
+// 8×8 公里地形：全局高度场 + 分块网格（4×4 块，每块 2 公里），带分块碰撞体。
 public static class Terr
 {
-    public const int N = 176;              // 每边格子数（177×177 顶点）
-    public static float Half = 900f;
+    public const int N = 384;           // 全局格子数（385×385 采样点，约 20.8 米/格）
+    public const int Chunks = 4;        // 4×4 = 16 块
+    public static float Half = 4000f;
     public static float[,] H;
     public const float Water = 0f;
 
     public struct Basin { public float x, z, r, y; public Basin(float x, float z, float r, float y) { this.x = x; this.z = z; this.r = r; this.y = y; } }
 
     public static float CellSize { get { return Half * 2f / N; } }
+    public static float ChunkSize { get { return Half * 2f / Chunks; } }
+    public static int CellsPerChunk { get { return N / Chunks; } }
 
-    // ---------- 生成 ----------
+    // ---------- 高度场 ----------
     public static void Generate(int style, int seed, List<Basin> basins)
     {
         H = new float[N + 1, N + 1];
@@ -35,26 +38,33 @@ public static class Terr
 
     static float Raw(float x, float z, int style, float so)
     {
-        float hn = Mathf.PerlinNoise((x + so) * 0.0021f, (z + so) * 0.0021f);
-        float h2 = Mathf.PerlinNoise((x - so) * 0.0083f, (z - so) * 0.0083f);
+        float big = Mathf.PerlinNoise((x + so) * 0.00042f, (z + so) * 0.00042f);
+        float mid = Mathf.PerlinNoise((x - so) * 0.0016f, (z - so) * 0.0016f);
+        float fine = Mathf.PerlinNoise((x + so) * 0.0075f, (z + so) * 0.0075f);
+
         float hill;
         if (style == 0)
-            hill = Mathf.Pow(Mathf.Clamp01(hn * 1.18f), 1.75f) * 27f + h2 * 4.5f;
+            hill = Mathf.Pow(Mathf.Clamp01(big * 1.25f), 1.8f) * 120f + mid * 18f + fine * 4f;
         else
-            hill = Mathf.Pow(Mathf.Clamp01(hn), 1.25f) * 15f + h2 * 2.6f;
+            hill = Mathf.Pow(Mathf.Clamp01(big), 1.3f) * 62f + mid * 10f + fine * 3f;
 
-        float h = 4.2f + hill;
+        float h = 9f + hill;
+
         float r = Mathf.Sqrt(x * x + z * z) / Half;
-        float edge = Mathf.Clamp01(1f - Mathf.InverseLerp(0.58f, 0.90f, r));
-        h = h * edge - (1f - edge) * 8f;
+        float edge = Mathf.Clamp01(1f - Mathf.InverseLerp(0.52f, 0.88f, r));
+        h = h * edge - (1f - edge) * 26f;
         return h;
     }
 
     static void CarveBasin(Basin b)
     {
-        for (int j = 0; j <= N; j++)
+        int i0 = Mathf.Max(0, Mathf.FloorToInt((b.x - b.r + Half) / CellSize) - 2);
+        int i1 = Mathf.Min(N, Mathf.CeilToInt((b.x + b.r + Half) / CellSize) + 2);
+        int j0 = Mathf.Max(0, Mathf.FloorToInt((b.z - b.r + Half) / CellSize) - 2);
+        int j1 = Mathf.Min(N, Mathf.CeilToInt((b.z + b.r + Half) / CellSize) + 2);
+        for (int j = j0; j <= j1; j++)
         {
-            for (int i = 0; i <= N; i++)
+            for (int i = i0; i <= i1; i++)
             {
                 float x = -Half + i * CellSize;
                 float z = -Half + j * CellSize;
@@ -68,20 +78,25 @@ public static class Terr
         }
     }
 
-    // 把一块空地压平，作为据点工地
+    // 据点工地压平（只处理该范围内的格子）
     public static void PadFlat(float cx, float cz, float radius)
     {
         float target = HeightAt(cx, cz);
-        float rim = Mathf.Max(18f, radius * 0.22f);
-        for (int j = 0; j <= N; j++)
+        float rim = Mathf.Max(40f, radius * 0.25f);
+        float R = radius + rim;
+        int i0 = Mathf.Max(0, Mathf.FloorToInt((cx - R + Half) / CellSize) - 1);
+        int i1 = Mathf.Min(N, Mathf.CeilToInt((cx + R + Half) / CellSize) + 1);
+        int j0 = Mathf.Max(0, Mathf.FloorToInt((cz - R + Half) / CellSize) - 1);
+        int j1 = Mathf.Min(N, Mathf.CeilToInt((cz + R + Half) / CellSize) + 1);
+        for (int j = j0; j <= j1; j++)
         {
-            for (int i = 0; i <= N; i++)
+            for (int i = i0; i <= i1; i++)
             {
                 float x = -Half + i * CellSize;
                 float z = -Half + j * CellSize;
                 float dx = x - cx, dz = z - cz;
                 float d = Mathf.Sqrt(dx * dx + dz * dz);
-                if (d > radius + rim) continue;
+                if (d > R) continue;
                 float w = d <= radius ? 1f : 1f - (d - radius) / rim;
                 w = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(w));
                 H[i, j] = Mathf.Lerp(H[i, j], target, w);
@@ -92,57 +107,62 @@ public static class Terr
     public static void FlattenRoads(List<Vector3[]> roads, float width)
     {
         if (roads == null) return;
-        for (int i = 0; i < roads.Count; i++) FlattenRoad(roads[i], width);
-    }
-
-    // 道路压平（形成路基），道路穿过水面时自动变成土堤
-    static void FlattenRoad(Vector3[] pts, float width)
-    {
-        if (pts == null || pts.Length < 2) return;
         float half = width * 0.5f;
-        float blend = 18f;
+        float blend = 26f;
         float[,] src = (float[,])H.Clone();
-
-        float minX = 1e9f, maxX = -1e9f, minZ = 1e9f, maxZ = -1e9f;
-        for (int s = 0; s < pts.Length; s++)
-        {
-            minX = Mathf.Min(minX, pts[s].x); maxX = Mathf.Max(maxX, pts[s].x);
-            minZ = Mathf.Min(minZ, pts[s].z); maxZ = Mathf.Max(maxZ, pts[s].z);
-        }
-        minX -= half + blend; maxX += half + blend;
-        minZ -= half + blend; maxZ += half + blend;
+        float[,] best = new float[N + 1, N + 1];
+        float[,] bestY = new float[N + 1, N + 1];
 
         for (int j = 0; j <= N; j++)
-        {
-            float z = -Half + j * CellSize;
-            if (z < minZ || z > maxZ) continue;
-            for (int i = 0; i <= N; i++)
-            {
-                float x = -Half + i * CellSize;
-                if (x < minX || x > maxX) continue;
+            for (int i = 0; i <= N; i++) best[i, j] = 1e9f;
 
-                float best = 1e9f, by = 0f;
-                for (int s = 0; s < pts.Length - 1; s++)
+        for (int k = 0; k < roads.Count; k++)
+        {
+            Vector3[] pts = roads[k];
+            if (pts == null || pts.Length < 2) continue;
+            for (int s = 0; s < pts.Length - 1; s++)
+            {
+                float ax = pts[s].x, az = pts[s].z;
+                float bx = pts[s + 1].x, bz = pts[s + 1].z;
+                float dx = bx - ax, dz = bz - az;
+                float len2 = dx * dx + dz * dz;
+                if (len2 < 0.01f) continue;
+                float R = half + blend;
+
+                int i0 = Mathf.Max(0, Mathf.FloorToInt((Mathf.Min(ax, bx) - R + Half) / CellSize) - 1);
+                int i1 = Mathf.Min(N, Mathf.CeilToInt((Mathf.Max(ax, bx) + R + Half) / CellSize) + 1);
+                int j0 = Mathf.Max(0, Mathf.FloorToInt((Mathf.Min(az, bz) - R + Half) / CellSize) - 1);
+                int j1 = Mathf.Min(N, Mathf.CeilToInt((Mathf.Max(az, bz) + R + Half) / CellSize) + 1);
+
+                for (int j = j0; j <= j1; j++)
                 {
-                    float ax = pts[s].x, az = pts[s].z;
-                    float bx = pts[s + 1].x, bz = pts[s + 1].z;
-                    float dx = bx - ax, dz = bz - az;
-                    float len2 = dx * dx + dz * dz;
-                    float t = len2 > 0.001f ? Mathf.Clamp01(((x - ax) * dx + (z - az) * dz) / len2) : 0f;
-                    float px = ax + dx * t, pz = az + dz * t;
-                    float ddx = x - px, ddz = z - pz;
-                    float d = Mathf.Sqrt(ddx * ddx + ddz * ddz);
-                    if (d < best)
+                    float z = -Half + j * CellSize;
+                    for (int i = i0; i <= i1; i++)
                     {
-                        best = d;
-                        by = GridLerp(src, px, pz);
+                        float x = -Half + i * CellSize;
+                        float t = Mathf.Clamp01(((x - ax) * dx + (z - az) * dz) / len2);
+                        float px = ax + dx * t, pz = az + dz * t;
+                        float ddx = x - px, ddz = z - pz;
+                        float d = Mathf.Sqrt(ddx * ddx + ddz * ddz);
+                        if (d < best[i, j])
+                        {
+                            best[i, j] = d;
+                            bestY[i, j] = GridLerp(src, px, pz);
+                        }
                     }
                 }
-                if (best < half + blend)
-                {
-                    float w = best <= half ? 1f : 1f - (best - half) / blend;
-                    H[i, j] = Mathf.Lerp(H[i, j], by, Mathf.Clamp01(w));
-                }
+            }
+        }
+
+        float lim = half + blend;
+        for (int j = 0; j <= N; j++)
+        {
+            for (int i = 0; i <= N; i++)
+            {
+                float d = best[i, j];
+                if (d > lim) continue;
+                float w = d <= half ? 1f : 1f - (d - half) / blend;
+                H[i, j] = Mathf.Lerp(H[i, j], bestY[i, j], Mathf.Clamp01(w));
             }
         }
     }
@@ -160,7 +180,6 @@ public static class Terr
         return Mathf.Lerp(a, b, tz);
     }
 
-    // ---------- 采样 ----------
     public static float HeightAt(float x, float z)
     {
         if (H == null) return 0f;
@@ -172,59 +191,68 @@ public static class Terr
         return Mathf.Abs(x) < Half - margin && Mathf.Abs(z) < Half - margin;
     }
 
-    // ---------- 网格 ----------
-    public static Transform BuildMesh(Transform parent, Material mat)
+    // ---------- 分块网格 ----------
+    public static Transform BuildChunks(Transform parent, Material mat)
     {
-        var go = new GameObject("terrain");
-        go.transform.SetParent(parent, false);
+        var root = new GameObject("terrain").transform;
+        root.SetParent(parent, false);
+        int cpc = CellsPerChunk;
 
-        int vn = N + 1;
-        var verts = new Vector3[vn * vn];
-        var uvs = new Vector2[vn * vn];
-        var tris = new int[N * N * 6];
-        float uvScale = 1f / 26f;
-
-        for (int j = 0; j < vn; j++)
+        for (int cz = 0; cz < Chunks; cz++)
         {
-            for (int i = 0; i < vn; i++)
+            for (int cx = 0; cx < Chunks; cx++)
             {
-                float x = -Half + i * CellSize;
-                float z = -Half + j * CellSize;
-                verts[j * vn + i] = new Vector3(x, H[i, j], z);
-                uvs[j * vn + i] = new Vector2(x * uvScale, z * uvScale);
+                int vn = cpc + 1;
+                var verts = new Vector3[vn * vn];
+                var uvs = new Vector2[vn * vn];
+                var tris = new int[cpc * cpc * 6];
+                float uvScale = 1f / 40f;
+                int i0 = cx * cpc, j0 = cz * cpc;
+
+                for (int j = 0; j < vn; j++)
+                {
+                    for (int i = 0; i < vn; i++)
+                    {
+                        float x = -Half + (i0 + i) * CellSize;
+                        float z = -Half + (j0 + j) * CellSize;
+                        verts[j * vn + i] = new Vector3(x, H[i0 + i, j0 + j], z);
+                        uvs[j * vn + i] = new Vector2(x * uvScale, z * uvScale);
+                    }
+                }
+
+                int t = 0;
+                for (int j = 0; j < cpc; j++)
+                {
+                    for (int i = 0; i < cpc; i++)
+                    {
+                        int a = j * vn + i;
+                        int b = j * vn + i + 1;
+                        int c = (j + 1) * vn + i;
+                        int d = (j + 1) * vn + i + 1;
+                        tris[t++] = a; tris[t++] = c; tris[t++] = b;
+                        tris[t++] = b; tris[t++] = c; tris[t++] = d;
+                    }
+                }
+
+                var mesh = new Mesh();
+                mesh.name = "terrain_" + cx + "_" + cz;
+                mesh.vertices = verts;
+                mesh.uv = uvs;
+                mesh.triangles = tris;
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+
+                var go = new GameObject("chunk_" + cx + "_" + cz);
+                go.transform.SetParent(root, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = mat;
+                var mc = go.AddComponent<MeshCollider>();
+                mc.sharedMesh = mesh;
+                go.isStatic = true;
             }
         }
-
-        int t = 0;
-        for (int j = 0; j < N; j++)
-        {
-            for (int i = 0; i < N; i++)
-            {
-                int a = j * vn + i;
-                int b = j * vn + i + 1;
-                int c = (j + 1) * vn + i;
-                int d = (j + 1) * vn + i + 1;
-                tris[t++] = a; tris[t++] = c; tris[t++] = b;
-                tris[t++] = b; tris[t++] = c; tris[t++] = d;
-            }
-        }
-
-        var mesh = new Mesh();
-        mesh.name = "terrain_mesh";
-        mesh.vertices = verts;
-        mesh.uv = uvs;
-        mesh.triangles = tris;
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
-
-        var mf = go.AddComponent<MeshFilter>();
-        mf.sharedMesh = mesh;
-        var mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = mat;
-        var mc = go.AddComponent<MeshCollider>();
-        mc.sharedMesh = mesh;
-        go.isStatic = true;
-        return go.transform;
+        return root;
     }
 
     public static Transform BuildWater(Transform parent, Color c)

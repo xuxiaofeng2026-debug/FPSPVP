@@ -100,6 +100,18 @@ public static class Bld
         Box(t, (hx0 + hx1) * 0.5f, yc, (d * 0.5f + hz1) * 0.5f, holeW, th, d * 0.5f - hz1, m, n + "_b");
     }
 
+    // 沿墙均匀排布的窗洞
+    static List<Vector4> WinBays(float len, int bays, float ww, float sill, float head)
+    {
+        var ops = new List<Vector4>();
+        for (int i = 0; i < bays; i++)
+        {
+            float center = -len * 0.5f + len * (i + 0.5f) / bays;
+            ops.Add(new Vector4(center - ww * 0.5f, center + ww * 0.5f, sill, head));
+        }
+        return ops;
+    }
+
     static void Stairs(Transform t, float y0, float y1, float x, float z0, int dir, float width, Material m)
     {
         float h = y1 - y0;
@@ -136,26 +148,29 @@ public static class Bld
             float y0 = 0.22f + f * fh;
             Material wm = (f % 2 == 0) ? p.wall : p.wall2;
 
-            // 前墙 +z
-            var ops = new List<Vector4>();
-            if (f == 0) ops.Add(new Vector4(-1.05f, 1.05f, 0f, 2.3f));
-            else { ops.Add(new Vector4(-2.4f, -0.9f, 1.05f, 2.2f)); ops.Add(new Vector4(0.9f, 2.4f, 1.05f, 2.2f)); }
+            // 窗洞按墙长自动排布
+            int baysF = Mathf.Clamp(Mathf.RoundToInt(w / 6.5f), 2, 7);
+            int baysS = Mathf.Clamp(Mathf.RoundToInt(d / 6.5f), 2, 6);
+
+            // 前墙 +z：一层中间开门
+            var ops = WinBays(w, baysF, 1.7f, 1.05f, 2.2f);
+            if (f == 0)
+            {
+                ops.RemoveAll(o => o.x < 1.35f && o.y > -1.35f);
+                ops.Add(new Vector4(-1.2f, 1.2f, 0f, 2.35f));
+            }
             WallRun(t, new Vector3(0f, y0, d * 0.5f - thk * 0.5f), w, fh, thk, 0, ops, wm, "w_f" + f);
 
             // 后墙 -z
-            ops = new List<Vector4>();
-            ops.Add(new Vector4(-2.6f, -1.1f, 1.05f, 2.2f));
-            ops.Add(new Vector4(1.1f, 2.6f, 1.05f, 2.2f));
+            ops = WinBays(w, baysF, 1.7f, 1.05f, 2.2f);
             WallRun(t, new Vector3(0f, y0, -d * 0.5f + thk * 0.5f), w, fh, thk, 0, ops, wm, "w_b" + f);
 
             // 左墙 -x
-            ops = new List<Vector4>();
-            ops.Add(new Vector4(-d * 0.22f - 0.85f, -d * 0.22f + 0.85f, 1.05f, 2.2f));
+            ops = WinBays(d, baysS, 1.7f, 1.05f, 2.2f);
             WallRun(t, new Vector3(-w * 0.5f + thk * 0.5f, y0, 0f), d, fh, thk, 1, ops, wm, "w_l" + f);
 
             // 右墙 +x
-            ops = new List<Vector4>();
-            ops.Add(new Vector4(d * 0.18f - 0.85f, d * 0.18f + 0.85f, 1.05f, 2.2f));
+            ops = WinBays(d, baysS, 1.7f, 1.05f, 2.2f);
             WallRun(t, new Vector3(w * 0.5f - thk * 0.5f, y0, 0f), d, fh, thk, 1, ops, wm, "w_r" + f);
 
             // 楼层地面（顶层是屋顶）

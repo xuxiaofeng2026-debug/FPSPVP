@@ -72,7 +72,7 @@ public class GameBoot : MonoBehaviour
         cam = go.AddComponent<Camera>();
         cam.fieldOfView = 74f;
         cam.nearClipPlane = 0.05f;
-        cam.farClipPlane = 700f;
+        cam.farClipPlane = 1200f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.56f, 0.70f, 0.80f);
         go.transform.position = new Vector3(0f, 1.6f, 26f);
@@ -85,12 +85,12 @@ public class GameBoot : MonoBehaviour
         var go = new GameObject("MapCam");
         mapCam = go.AddComponent<Camera>();
         mapCam.orthographic = true;
-        mapCam.orthographicSize = 170f;
+        mapCam.orthographicSize = 300f;
         mapCam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         mapCam.clearFlags = CameraClearFlags.SolidColor;
         mapCam.backgroundColor = new Color(0.05f, 0.08f, 0.10f);
         mapCam.nearClipPlane = 1f;
-        mapCam.farClipPlane = 820f;
+        mapCam.farClipPlane = 1500f;
         mapCam.depth = -10f;
         mapCam.enabled = false;
         mapRT = new RenderTexture(512, 512, 16);
@@ -105,12 +105,12 @@ public class GameBoot : MonoBehaviour
         if (mapOpen)
         {
             mapCam.orthographicSize = World.Half * 1.03f;
-            mapCam.transform.position = new Vector3(0f, 420f, 0f);
+            mapCam.transform.position = new Vector3(0f, 900f, 0f);
         }
         else
         {
-            mapCam.orthographicSize = 165f;
-            mapCam.transform.position = new Vector3(pp.x, pp.y + 360f, pp.z);
+            mapCam.orthographicSize = 300f;
+            mapCam.transform.position = new Vector3(pp.x, pp.y + 700f, pp.z);
         }
         mapCam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         bool fog = RenderSettings.fog;
@@ -602,7 +602,7 @@ public class GameBoot : MonoBehaviour
 
         var sb = new GUIStyle(sSub);
         sb.normal.textColor = new Color(0.75f, 0.82f, 0.78f);
-        GUI.Label(new Rect(0, 152f, uiW, 30f), "原生 Unity 版 · 1800×1800 米大地图 · 8 据点可上楼 · 触屏操作", sb);
+        GUI.Label(new Rect(0, 152f, uiW, 30f), "原生 Unity 版 · 8×8 公里大逃杀海岛 · 11 据点可上楼 · 触屏操作", sb);
 
         DrawCard(rCard1, World.All[0].title, World.All[0].tip, selectedId == World.All[0].id);
         DrawCard(rCard2, World.All[1].title, World.All[1].tip, selectedId == World.All[1].id);

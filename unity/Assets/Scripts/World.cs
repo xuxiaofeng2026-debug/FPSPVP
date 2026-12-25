@@ -29,7 +29,7 @@ public struct PoiInfo
 
 public static class World
 {
-    public const float Half = 900f;
+    public const float Half = 4000f;
 
     public static readonly List<MapSpec> All = new List<MapSpec>();
     public static readonly List<PoiInfo> Pois = new List<PoiInfo>();
@@ -45,44 +45,51 @@ public static class World
 
     static readonly Def[] IslandDefs = new Def[]
     {
-        new Def("旧港镇", 60f, -60f, 210f, 0),
-        new Def("北湾港", -620f, 320f, 200f, 1),
-        new Def("铁炉厂区", 600f, 140f, 200f, 2),
-        new Def("雷达高地", 300f, 600f, 190f, 3),
-        new Def("麦田村", -380f, -560f, 175f, 4),
-        new Def("断崖采石场", -660f, -300f, 165f, 5),
-        new Def("公路加油站", 140f, 420f, 95f, 6),
-        new Def("南哨所", 520f, -520f, 105f, 7)
+        new Def("旧城主城", 0f, 0f, 700f, 0),
+        new Def("北湾港", -2750f, 1650f, 560f, 1),
+        new Def("铁炉工业区", 2400f, 1250f, 580f, 2),
+        new Def("雷达山", 2550f, 2950f, 500f, 3),
+        new Def("麦田村", -2050f, -2500f, 480f, 4),
+        new Def("断崖采石场", -2900f, -850f, 470f, 5),
+        new Def("湖畔渔村", -1600f, 200f, 380f, 4),
+        new Def("公路加油站", 1050f, 2150f, 240f, 6),
+        new Def("南哨所", 2050f, -2150f, 300f, 7),
+        new Def("水电站", 1450f, -650f, 420f, 2),
+        new Def("西岭农场", -350f, -1450f, 340f, 4)
     };
 
     static readonly Def[] DesertDefs = new Def[]
     {
-        new Def("沙丘镇", 40f, -40f, 200f, 0),
-        new Def("旧油井", -520f, 260f, 190f, 8),
-        new Def("南矿场", 520f, -180f, 185f, 9),
-        new Def("公路检查站", -180f, -560f, 110f, 7),
-        new Def("半埋废墟", 300f, 520f, 150f, 10),
-        new Def("沙丘加油站", -60f, 420f, 95f, 6)
+        new Def("沙丘镇", 0f, 0f, 640f, 0),
+        new Def("旧油井", -2400f, 1300f, 520f, 8),
+        new Def("南矿场", 2300f, -900f, 520f, 9),
+        new Def("公路检查站", -700f, -2300f, 300f, 7),
+        new Def("半埋废墟", 1400f, 2300f, 420f, 10),
+        new Def("沙丘加油站", 900f, 600f, 240f, 6)
     };
 
     static readonly Vector3[][] IslandRoads = new Vector3[][]
     {
-        new Vector3[]{ new Vector3(-700,-300,0), new Vector3(-520,-340,0), new Vector3(-380,-420,0),
-                       new Vector3(-120,-180,0), new Vector3(60,-60,0), new Vector3(330,40,0), new Vector3(600,140,0) },
-        new Vector3[]{ new Vector3(60,-60,0), new Vector3(110,180,0), new Vector3(140,420,0), new Vector3(240,540,0), new Vector3(300,600,0) },
-        new Vector3[]{ new Vector3(60,-60,0), new Vector3(-140,160,0), new Vector3(-400,290,0), new Vector3(-620,320,0) },
-        new Vector3[]{ new Vector3(300,600,0), new Vector3(470,380,0), new Vector3(600,140,0) },
-        new Vector3[]{ new Vector3(-380,-420,0), new Vector3(-380,-560,0) },
-        new Vector3[]{ new Vector3(60,-60,0), new Vector3(300,-380,0), new Vector3(520,-520,0) }
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(-500,300,0), new Vector3(-1200,600,0),
+                       new Vector3(-2000,1100,0), new Vector3(-2750,1650,0) },
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(700,300,0), new Vector3(1500,800,0), new Vector3(2400,1250,0) },
+        new Vector3[]{ new Vector3(2400,1250,0), new Vector3(2500,2100,0), new Vector3(2550,2950,0) },
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(-600,-800,0), new Vector3(-1300,-1700,0), new Vector3(-2050,-2500,0) },
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(-900,-300,0), new Vector3(-2000,-600,0), new Vector3(-2900,-850,0) },
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(700,-350,0), new Vector3(1450,-650,0),
+                       new Vector3(1800,-1400,0), new Vector3(2050,-2150,0) },
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(400,900,0), new Vector3(1050,2150,0) },
+        new Vector3[]{ new Vector3(-2900,-850,0), new Vector3(-2600,-1600,0), new Vector3(-2050,-2500,0) },
+        new Vector3[]{ new Vector3(-2750,1650,0), new Vector3(-1200,2600,0), new Vector3(600,2900,0), new Vector3(2550,2950,0) }
     };
 
     static readonly Vector3[][] DesertRoads = new Vector3[][]
     {
-        new Vector3[]{ new Vector3(-700,260,0), new Vector3(-520,260,0), new Vector3(-260,140,0),
-                       new Vector3(40,-40,0), new Vector3(320,-120,0), new Vector3(520,-180,0) },
-        new Vector3[]{ new Vector3(40,-40,0), new Vector3(120,-300,0), new Vector3(-180,-560,0) },
-        new Vector3[]{ new Vector3(40,-40,0), new Vector3(160,220,0), new Vector3(300,520,0) },
-        new Vector3[]{ new Vector3(40,-40,0), new Vector3(-60,240,0), new Vector3(-60,420,0) }
+        new Vector3[]{ new Vector3(-2400,1300,0), new Vector3(-1600,700,0), new Vector3(-800,300,0), new Vector3(0,0,0) },
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(600,300,0), new Vector3(900,600,0) },
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(700,-300,0), new Vector3(1500,-600,0), new Vector3(2300,-900,0) },
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(-300,-900,0), new Vector3(-700,-2300,0) },
+        new Vector3[]{ new Vector3(0,0,0), new Vector3(600,1000,0), new Vector3(1400,2300,0) }
     };
 
     static World()
@@ -157,14 +164,15 @@ public static class World
         var basins = new List<Terr.Basin>();
         if (spec.style == 0)
         {
-            basins.Add(new Terr.Basin(790f, -140f, 300f, -6f));
-            basins.Add(new Terr.Basin(-150f, 300f, 150f, -3.5f));
-            basins.Add(new Terr.Basin(390f, -170f, 110f, -3f));
+            basins.Add(new Terr.Basin(3350f, -500f, 900f, -10f));
+            basins.Add(new Terr.Basin(-1000f, 1050f, 400f, -12f));
+            basins.Add(new Terr.Basin(900f, -1700f, 360f, -11f));
+            basins.Add(new Terr.Basin(-2300f, 2200f, 320f, -10f));
         }
         else
         {
-            basins.Add(new Terr.Basin(720f, 420f, 260f, -5f));
-            basins.Add(new Terr.Basin(-260f, -240f, 120f, -3f));
+            basins.Add(new Terr.Basin(3200f, 2400f, 800f, -9f));
+            basins.Add(new Terr.Basin(-1200f, -900f, 380f, -12f));
         }
 
         Terr.Half = Half;
@@ -179,15 +187,15 @@ public static class World
             pi.r = defs[i].r;
             Pois.Add(pi);
         }
-        Terr.FlattenRoads(new List<Vector3[]>(roads), 10f);
+        Terr.FlattenRoads(new List<Vector3[]>(roads), 15f);
 
         var groundTex = Kit.Grid(spec.ground, spec.groundLine, new Color(0.5f, 0.48f, 0.42f), 128, 32);
         var groundMat = Kit.Textured(groundTex, spec.ground * 1.25f, 1f);
-        Terr.BuildMesh(root, groundMat);
+        Terr.BuildChunks(root, groundMat);
         Terr.BuildWater(root, spec.water);
 
         var roadMat = Kit.Textured(Kit.Grid(spec.road, spec.road * 1.7f, new Color(0.32f, 0.32f, 0.32f), 64, 32), spec.road * 1.5f, 1f);
-        for (int i = 0; i < roads.Length; i++) Road(root, roads[i], 10f, roadMat);
+        for (int i = 0; i < roads.Length; i++) Road(root, roads[i], 15f, roadMat);
 
         var pal = Pal.Make(spec.mats);
         for (int i = 0; i < defs.Length; i++) BuildPoi(root, spec, pal, defs[i], i);
@@ -204,8 +212,8 @@ public static class World
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogColor = spec.fog;
-        RenderSettings.fogStartDistance = 110f;
-        RenderSettings.fogEndDistance = 300f;
+        RenderSettings.fogStartDistance = 180f;
+        RenderSettings.fogEndDistance = 620f;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = spec.style == 0 ? new Color(0.56f, 0.60f, 0.58f) : new Color(0.66f, 0.62f, 0.55f);
 
@@ -294,39 +302,51 @@ public static class World
         }
     }
 
+    // 主城：3×3 街区、每街区两栋楼，中央广场，适合前期刚枪
     static void City(Transform root, Pal p, Vector3 c, System.Random rnd)
     {
-        float sx = 27f, sz = 25f;
+        float sx = 170f, sz = 145f;
         for (int ix = -1; ix <= 1; ix++)
         {
             for (int iz = -1; iz <= 1; iz++)
             {
-                if (ix == 0 && iz == 1) continue;
-                float w = 11f + (float)rnd.NextDouble() * 3.5f;
-                float d = 9.5f + (float)rnd.NextDouble() * 3f;
-                int floors = rnd.Next(2, 4);
-                Bld.House(root, G(c.x + ix * sx, c.z + iz * sz), w, d, floors, 3.2f, p, rnd.Next(9999));
+                for (int k = 0; k < 2; k++)
+                {
+                    if (ix == 0 && iz == 0 && k == 0) continue;
+                    float w = 30f + (float)rnd.NextDouble() * 9f;
+                    float d = 22f + (float)rnd.NextDouble() * 7f;
+                    int floors = k == 0 ? rnd.Next(2, 5) : rnd.Next(1, 3);
+                    float ox = (k == 0 ? -38f : 42f);
+                    float oz = (k == 0 ? -6f : 10f);
+                    Bld.House(root, G(c.x + ix * sx + ox, c.z + iz * sz + oz), w, d, floors, 4.0f, p, rnd.Next(99999));
+                }
             }
         }
 
-        Bld.Container(root, G(c.x + 2f, c.z + 25f), 8f, new Color(0.62f, 0.28f, 0.24f), false);
-        Bld.Container(root, G(c.x - 12f, c.z + 26f), 96f, new Color(0.26f, 0.42f, 0.52f), false);
-        Bld.Sandbag(root, G(c.x, c.z + 12f), 9f, 0f, new Color(0.55f, 0.50f, 0.38f));
-        for (int i = 0; i < 5; i++)
+        // 中央广场：集装箱、木箱、沙袋、车辆
+        Bld.Container(root, G(c.x - 6f, c.z + 30f), 0f, new Color(0.62f, 0.28f, 0.24f), false);
+        Bld.Container(root, G(c.x - 22f, c.z + 30f), 0f, new Color(0.26f, 0.42f, 0.52f), true);
+        Bld.Container(root, G(c.x + 14f, c.z - 34f), 90f, new Color(0.30f, 0.46f, 0.30f), false);
+        Bld.Sandbag(root, G(c.x, c.z + 8f), 14f, 0f, new Color(0.55f, 0.50f, 0.38f));
+        Bld.Sandbag(root, G(c.x + 26f, c.z - 4f), 12f, 90f, new Color(0.55f, 0.50f, 0.38f));
+        for (int i = 0; i < 8; i++)
         {
-            float px = c.x + Mathf.Lerp(-16f, 16f, (float)rnd.NextDouble());
-            float pz = c.z + Mathf.Lerp(6f, 22f, (float)rnd.NextDouble());
-            Bld.Crate(root, G(px, pz), 1.1f, p.wood.color, (float)rnd.NextDouble() * 90f);
+            float px = c.x + Mathf.Lerp(-46f, 46f, (float)rnd.NextDouble());
+            float pz = c.z + Mathf.Lerp(-40f, 40f, (float)rnd.NextDouble());
+            Bld.Crate(root, G(px, pz), 1.2f + (float)rnd.NextDouble() * 0.5f, p.wood.color, (float)rnd.NextDouble() * 90f);
         }
-        Bld.Car(root, G(c.x + 20f, c.z + 30f), 35f, new Color(0.55f, 0.55f, 0.58f));
-        Bld.Fence(root, G(c.x - 34f, c.z - 34f), G(c.x + 34f, c.z - 34f), 1.6f, new Color(0.52f, 0.50f, 0.46f));
+        for (int i = 0; i < 3; i++)
+            Bld.Car(root, G(c.x - 40f + i * 30f, c.z + 52f), (float)rnd.NextDouble() * 180f, new Color(0.52f, 0.53f, 0.56f));
+        Bld.Fence(root, G(c.x - 120f, c.z - 120f), G(c.x + 120f, c.z - 120f), 2.0f, new Color(0.5f, 0.5f, 0.47f));
+        Bld.Fence(root, G(c.x - 120f, c.z - 120f), G(c.x - 120f, c.z + 130f), 2.0f, new Color(0.5f, 0.5f, 0.47f));
     }
 
+    // 港口：码头、仓库、集装箱矩阵、塔吊
     static void Harbor(Transform root, Pal p, Vector3 c, System.Random rnd)
     {
-        Bld.Warehouse(root, G(c.x - 24f, c.z - 34f), 34f, 18f, 9f, p, rnd.Next(999), true);
-        Bld.Warehouse(root, G(c.x + 30f, c.z - 30f), 30f, 16f, 8f, p, rnd.Next(999), true);
-        Bld.Warehouse(root, G(c.x + 4f, c.z + 40f), 26f, 14f, 7f, p, rnd.Next(999), false);
+        Bld.Warehouse(root, G(c.x - 90f, c.z - 120f), 72f, 40f, 16f, p, rnd.Next(9999), true);
+        Bld.Warehouse(root, G(c.x + 80f, c.z - 100f), 64f, 36f, 14f, p, rnd.Next(9999), true);
+        Bld.Warehouse(root, G(c.x - 10f, c.z + 140f), 52f, 30f, 12f, p, rnd.Next(9999), false);
 
         Color[] cs = new Color[]
         {
@@ -334,201 +354,222 @@ public static class World
             new Color(0.30f, 0.46f, 0.30f), new Color(0.66f, 0.52f, 0.24f),
             new Color(0.44f, 0.42f, 0.40f)
         };
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 18; i++)
         {
-            float px = c.x - 26f + (i % 5) * 14f;
-            float pz = c.z + (i < 5 ? -4f : 10f);
-            float yaw = (i % 3 == 0) ? 90f : 0f;
+            float px = c.x - 80f + (i % 6) * 15.5f;
+            float pz = c.z - 40f + (i / 6) * 16f;
+            float yaw = (i % 5 == 0) ? 90f : 0f;
             Bld.Container(root, G(px, pz), yaw, cs[i % cs.Length], i % 4 == 1);
         }
-        Bld.Tower(root, G(c.x - 46f, c.z + 20f), 12f, new Color(0.48f, 0.50f, 0.50f), new Color(0.72f, 0.62f, 0.24f));
-        Bld.Car(root, G(c.x + 14f, c.z + 26f), 92f, new Color(0.30f, 0.38f, 0.48f));
-        Bld.Sandbag(root, G(c.x - 2f, c.z + 20f), 11f, 12f, new Color(0.55f, 0.50f, 0.38f));
+        Bld.Tower(root, G(c.x - 150f, c.z + 10f), 34f, new Color(0.48f, 0.50f, 0.50f), new Color(0.72f, 0.62f, 0.24f));
+        Bld.Tower(root, G(c.x - 150f, c.z - 90f), 34f, new Color(0.48f, 0.50f, 0.50f), new Color(0.72f, 0.62f, 0.24f));
+        Bld.Car(root, G(c.x + 30f, c.z + 60f), 92f, new Color(0.30f, 0.38f, 0.48f));
+        Bld.Car(root, G(c.x + 46f, c.z + 74f), 96f, new Color(0.44f, 0.44f, 0.40f));
+        Bld.Sandbag(root, G(c.x - 4f, c.z + 60f), 20f, 12f, new Color(0.55f, 0.50f, 0.38f));
     }
 
+    // 工业区：大厂房、储罐、管廊、货场
     static void Factory(Transform root, Pal p, Vector3 c, System.Random rnd)
     {
-        Bld.Warehouse(root, G(c.x - 18f, c.z - 10f), 42f, 24f, 11f, p, rnd.Next(999), true);
-        Bld.Warehouse(root, G(c.x + 28f, c.z + 22f), 32f, 20f, 10f, p, rnd.Next(999), true);
-
-        for (int i = 0; i < 3; i++)
-            Bld.Tank(root, G(c.x + 20f + i * 9f, c.z - 30f), 3.2f, 8f, new Color(0.66f, 0.66f, 0.64f));
+        Bld.Warehouse(root, G(c.x - 70f, c.z - 30f), 96f, 52f, 20f, p, rnd.Next(9999), true);
+        Bld.Warehouse(root, G(c.x + 100f, c.z + 70f), 74f, 44f, 18f, p, rnd.Next(9999), true);
 
         for (int i = 0; i < 4; i++)
-            Bld.Crate(root, G(c.x - 4f + i * 3f, c.z + 18f), 1.4f, new Color(0.52f, 0.48f, 0.42f), i * 15f);
+            Bld.Tank(root, G(c.x + 60f + i * 22f, c.z - 80f), 8.5f, 20f, new Color(0.66f, 0.66f, 0.64f));
 
-        Bld.Container(root, G(c.x - 46f, c.z + 26f), 0f, new Color(0.30f, 0.46f, 0.30f), true);
-        Bld.Container(root, G(c.x - 46f, c.z + 14f), 0f, new Color(0.62f, 0.28f, 0.22f), false);
-        Bld.Car(root, G(c.x + 6f, c.z + 34f), 200f, new Color(0.70f, 0.70f, 0.68f));
-        Bld.Sandbag(root, G(c.x + 40f, c.z - 2f), 10f, 80f, new Color(0.55f, 0.50f, 0.38f));
+        // 架空管廊
+        var t = new GameObject("Pipes").transform;
+        t.SetParent(root, false);
+        t.position = G(c.x, c.z + 20f);
+        for (int i = 0; i < 6; i++)
+            Kit.Cube(t, t.TransformPoint(new Vector3(-60f + i * 24f, 7f, 0f)), new Vector3(2.2f, 2.2f, 110f), p.metal, "pipe", true);
+        t.gameObject.isStatic = true;
+
+        for (int i = 0; i < 6; i++)
+            Bld.Crate(root, G(c.x - 20f + i * 6f, c.z + 60f), 1.6f, new Color(0.52f, 0.48f, 0.42f), i * 15f);
+
+        Bld.Container(root, G(c.x - 140f, c.z + 80f), 0f, new Color(0.30f, 0.46f, 0.30f), true);
+        Bld.Container(root, G(c.x - 140f, c.z + 60f), 0f, new Color(0.62f, 0.28f, 0.22f), false);
+        Bld.Car(root, G(c.x + 10f, c.z + 100f), 200f, new Color(0.70f, 0.70f, 0.68f));
+        Bld.Sandbag(root, G(c.x + 150f, c.z - 10f), 22f, 80f, new Color(0.55f, 0.50f, 0.38f));
     }
 
+    // 军事高地：碉堡、营房、瞭望塔、围栏
     static void Military(Transform root, Pal p, Vector3 c, System.Random rnd)
     {
-        Bld.Bunker(root, G(c.x - 14f, c.z - 12f), 11f, 8f, p);
-        Bld.Bunker(root, G(c.x + 22f, c.z + 6f), 10f, 8f, p);
-        Bld.Warehouse(root, G(c.x + 2f, c.z + 30f), 26f, 12f, 6f, p, rnd.Next(999), true);
-        Bld.Tower(root, G(c.x - 28f, c.z + 26f), 16f, new Color(0.44f, 0.46f, 0.44f), new Color(0.60f, 0.34f, 0.28f));
+        Bld.Bunker(root, G(c.x - 50f, c.z - 40f), 24f, 18f, p);
+        Bld.Bunker(root, G(c.x + 70f, c.z + 20f), 22f, 16f, p);
+        Bld.Warehouse(root, G(c.x, c.z + 100f), 56f, 28f, 9f, p, rnd.Next(9999), true);
+        Bld.Warehouse(root, G(c.x - 90f, c.z + 120f), 40f, 22f, 8f, p, rnd.Next(9999), true);
+        Bld.Tower(root, G(c.x - 110f, c.z + 20f), 30f, new Color(0.44f, 0.46f, 0.44f), new Color(0.60f, 0.34f, 0.28f));
 
         Color fc = new Color(0.46f, 0.46f, 0.44f);
-        Bld.Fence(root, G(c.x - 40f, c.z - 30f), G(c.x - 40f, c.z + 40f), 2.2f, fc);
-        Bld.Fence(root, G(c.x - 40f, c.z - 30f), G(c.x + 40f, c.z - 30f), 2.2f, fc);
-        Bld.Sandbag(root, G(c.x + 8f, c.z - 24f), 14f, 0f, new Color(0.55f, 0.50f, 0.38f));
-        Bld.Sandbag(root, G(c.x - 6f, c.z - 24f), 14f, 0f, new Color(0.55f, 0.50f, 0.38f));
-        Bld.Container(root, G(c.x + 34f, c.z - 24f), 0f, new Color(0.42f, 0.44f, 0.36f), false);
-        for (int i = 0; i < 4; i++)
-            Bld.Crate(root, G(c.x - 30f + i * 2.6f, c.z + 8f), 1.2f, p.wood.color, i * 22f);
+        Bld.Fence(root, G(c.x - 160f, c.z - 120f), G(c.x - 160f, c.z + 170f), 2.6f, fc);
+        Bld.Fence(root, G(c.x - 160f, c.z - 120f), G(c.x + 170f, c.z - 120f), 2.6f, fc);
+        Bld.Fence(root, G(c.x + 170f, c.z - 120f), G(c.x + 170f, c.z + 170f), 2.6f, fc);
+        Bld.Sandbag(root, G(c.x + 20f, c.z - 80f), 30f, 0f, new Color(0.55f, 0.50f, 0.38f));
+        Bld.Sandbag(root, G(c.x - 20f, c.z - 80f), 30f, 0f, new Color(0.55f, 0.50f, 0.38f));
+        Bld.Container(root, G(c.x + 110f, c.z - 80f), 0f, new Color(0.42f, 0.44f, 0.36f), false);
+        for (int i = 0; i < 6; i++)
+            Bld.Crate(root, G(c.x - 80f + i * 4f, c.z + 30f), 1.4f, p.wood.color, i * 22f);
     }
 
+    // 村庄/农场：农舍、谷仓、篱笆、田块
     static void Village(Transform root, Pal p, Vector3 c, System.Random rnd)
     {
-        Bld.House(root, G(c.x - 26f, c.z - 6f), 12f, 10f, 2, 3.0f, p, rnd.Next(999));
-        Bld.House(root, G(c.x + 12f, c.z - 20f), 11f, 9f, 1, 3.0f, p, rnd.Next(999));
-        Bld.House(root, G(c.x + 26f, c.z + 16f), 10f, 9f, 2, 3.0f, p, rnd.Next(999));
-        Bld.Warehouse(root, G(c.x - 16f, c.z + 34f), 24f, 14f, 7f, p, rnd.Next(999), true);
+        Bld.House(root, G(c.x - 70f, c.z - 20f), 26f, 18f, 2, 3.6f, p, rnd.Next(9999));
+        Bld.House(root, G(c.x + 40f, c.z - 60f), 20f, 16f, 1, 3.6f, p, rnd.Next(9999));
+        Bld.House(root, G(c.x + 70f, c.z + 50f), 22f, 18f, 2, 3.6f, p, rnd.Next(9999));
+        Bld.Warehouse(root, G(c.x - 40f, c.z + 100f), 46f, 26f, 10f, p, rnd.Next(9999), true);
 
         Color fc = new Color(0.52f, 0.47f, 0.38f);
-        Bld.Fence(root, G(c.x - 40f, c.z + 2f), G(c.x - 6f, c.z + 2f), 1.4f, fc);
-        Bld.Fence(root, G(c.x + 2f, c.z + 2f), G(c.x + 40f, c.z + 2f), 1.4f, fc);
+        Bld.Fence(root, G(c.x - 110f, c.z + 8f), G(c.x - 16f, c.z + 8f), 1.7f, fc);
+        Bld.Fence(root, G(c.x + 8f, c.z + 8f), G(c.x + 110f, c.z + 8f), 1.7f, fc);
 
         for (int i = 0; i < 4; i++)
         {
-            float px = c.x - 30f + (i % 2) * 34f;
-            float pz = c.z - 44f - (i / 2) * 22f;
+            float px = c.x - 80f + (i % 2) * 170f;
+            float pz = c.z - 130f - (i / 2) * 80f;
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             go.name = "field";
             go.transform.SetParent(root, false);
             go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            go.transform.position = G(px, pz) + Vector3.up * 0.12f;
-            go.transform.localScale = new Vector3(30f, 18f, 1f);
+            go.transform.position = G(px, pz) + Vector3.up * 0.15f;
+            go.transform.localScale = new Vector3(150f, 70f, 1f);
             var col = go.GetComponent<Collider>(); if (col != null) Object.Destroy(col);
             var mr = go.GetComponent<Renderer>();
             if (mr != null) mr.sharedMaterial = Kit.SolidC(new Color(0.52f, 0.46f, 0.24f));
         }
 
-        Bld.Car(root, G(c.x + 2f, c.z + 6f), 70f, new Color(0.55f, 0.36f, 0.28f));
-        for (int i = 0; i < 3; i++)
-            Bld.Crate(root, G(c.x - 8f + i * 2.2f, c.z + 24f), 1.0f, p.wood.color, i * 30f);
+        Bld.Car(root, G(c.x + 6f, c.z + 20f), 70f, new Color(0.55f, 0.36f, 0.28f));
+        for (int i = 0; i < 4; i++)
+            Bld.Crate(root, G(c.x - 20f + i * 3f, c.z + 78f), 1.2f, p.wood.color, i * 30f);
     }
 
+    // 采石场：石料堆、坑体、货柜、机械
     static void Quarry(Transform root, Pal p, Vector3 c, System.Random rnd, MapSpec spec)
     {
-        Bld.Warehouse(root, G(c.x + 26f, c.z + 22f), 28f, 16f, 8f, p, rnd.Next(999), true);
-        for (int i = 0; i < 8; i++)
+        Bld.Warehouse(root, G(c.x + 90f, c.z + 80f), 58f, 32f, 14f, p, rnd.Next(9999), true);
+        for (int i = 0; i < 12; i++)
         {
-            float px = c.x + Mathf.Lerp(-40f, 40f, (float)rnd.NextDouble());
-            float pz = c.z + Mathf.Lerp(-40f, 20f, (float)rnd.NextDouble());
-            Bld.Rock(root, G(px, pz), 3.5f + (float)rnd.NextDouble() * 5f, spec.rock);
+            float px = c.x + Mathf.Lerp(-140f, 140f, (float)rnd.NextDouble());
+            float pz = c.z + Mathf.Lerp(-140f, 60f, (float)rnd.NextDouble());
+            Bld.Rock(root, G(px, pz), 8f + (float)rnd.NextDouble() * 14f, spec.rock);
         }
-        Bld.Container(root, G(c.x - 30f, c.z - 34f), 20f, new Color(0.62f, 0.28f, 0.22f), false);
-        Bld.Container(root, G(c.x - 16f, c.z - 34f), 20f, new Color(0.44f, 0.42f, 0.40f), true);
-        Bld.Sandbag(root, G(c.x + 2f, c.z - 10f), 13f, 45f, new Color(0.55f, 0.50f, 0.38f));
-        Bld.Car(root, G(c.x + 8f, c.z + 6f), 120f, new Color(0.66f, 0.54f, 0.24f));
+        Bld.Container(root, G(c.x - 100f, c.z - 110f), 20f, new Color(0.62f, 0.28f, 0.22f), false);
+        Bld.Container(root, G(c.x - 84f, c.z - 110f), 20f, new Color(0.44f, 0.42f, 0.40f), true);
+        Bld.Sandbag(root, G(c.x + 6f, c.z - 30f), 24f, 45f, new Color(0.55f, 0.50f, 0.38f));
+        Bld.Car(root, G(c.x + 30f, c.z + 20f), 120f, new Color(0.66f, 0.54f, 0.24f));
     }
 
+    // 加油站：小店、雨棚、油泵、车辆
     static void GasStation(Transform root, Pal p, Vector3 c, System.Random rnd)
     {
-        Bld.House(root, G(c.x - 12f, c.z - 6f), 10f, 8f, 1, 3.2f, p, rnd.Next(999));
+        Bld.House(root, G(c.x - 32f, c.z - 16f), 22f, 16f, 1, 3.8f, p, rnd.Next(9999));
 
         var t = new GameObject("Canopy").transform;
         t.SetParent(root, false);
-        t.position = G(c.x + 10f, c.z + 2f);
-        Kit.Cube(t, t.TransformPoint(new Vector3(0f, 5.2f, 0f)), new Vector3(16f, 0.5f, 11f), p.trim, "canopyTop", true);
+        t.position = G(c.x + 24f, c.z + 4f);
+        Kit.Cube(t, t.TransformPoint(new Vector3(0f, 6.4f, 0f)), new Vector3(34f, 0.7f, 20f), p.trim, "canopyTop", true);
         for (int i = 0; i < 4; i++)
         {
-            float px = (i % 2 == 0) ? -6.5f : 6.5f;
-            float pz = (i < 2) ? 4.4f : -4.4f;
-            Kit.Cube(t, t.TransformPoint(new Vector3(px, 2.6f, pz)), new Vector3(0.5f, 5.2f, 0.5f), p.metal, "pillar", true);
+            float px = (i % 2 == 0) ? -14f : 14f;
+            float pz = (i < 2) ? 8.5f : -8.5f;
+            Kit.Cube(t, t.TransformPoint(new Vector3(px, 3.2f, pz)), new Vector3(0.7f, 6.4f, 0.7f), p.metal, "pillar", true);
         }
-        Kit.Cube(t, t.TransformPoint(new Vector3(-3f, 1.0f, 0f)), new Vector3(1.2f, 1.6f, 0.9f), p.metal, "pump", true);
-        Kit.Cube(t, t.TransformPoint(new Vector3(3f, 1.0f, 0f)), new Vector3(1.2f, 1.6f, 0.9f), p.metal, "pump", true);
+        Kit.Cube(t, t.TransformPoint(new Vector3(-5f, 1.2f, 0f)), new Vector3(1.6f, 2.0f, 1.2f), p.metal, "pump", true);
+        Kit.Cube(t, t.TransformPoint(new Vector3(5f, 1.2f, 0f)), new Vector3(1.6f, 2.0f, 1.2f), p.metal, "pump", true);
         t.gameObject.isStatic = true;
 
-        Bld.Car(root, G(c.x + 14f, c.z - 14f), 15f, new Color(0.48f, 0.50f, 0.54f));
-        Bld.Crate(root, G(c.x - 20f, c.z + 8f), 1.2f, p.wood.color, 20f);
-        Bld.Sandbag(root, G(c.x - 2f, c.z + 14f), 8f, 0f, new Color(0.55f, 0.50f, 0.38f));
+        Bld.Car(root, G(c.x + 30f, c.z - 26f), 15f, new Color(0.48f, 0.50f, 0.54f));
+        Bld.Crate(root, G(c.x - 46f, c.z + 16f), 1.4f, p.wood.color, 20f);
+        Bld.Sandbag(root, G(c.x - 4f, c.z + 34f), 14f, 0f, new Color(0.55f, 0.50f, 0.38f));
     }
 
+    // 哨所：碉堡、沙袋、路障、车辆
     static void Checkpoint(Transform root, Pal p, Vector3 c, System.Random rnd)
     {
-        Bld.Bunker(root, G(c.x - 10f, c.z + 4f), 9f, 7f, p);
-        Bld.Warehouse(root, G(c.x + 18f, c.z - 12f), 18f, 10f, 5.5f, p, rnd.Next(999), true);
-        Bld.Sandbag(root, G(c.x - 4f, c.z - 16f), 12f, 0f, new Color(0.55f, 0.50f, 0.38f));
-        Bld.Sandbag(root, G(c.x + 6f, c.z + 16f), 10f, 90f, new Color(0.55f, 0.50f, 0.38f));
-        Bld.Car(root, G(c.x + 2f, c.z - 2f), 66f, new Color(0.40f, 0.42f, 0.36f));
-        Bld.Fence(root, G(c.x - 24f, c.z - 24f), G(c.x + 24f, c.z - 24f), 1.8f, new Color(0.46f, 0.46f, 0.44f));
+        Bld.Bunker(root, G(c.x - 24f, c.z + 10f), 18f, 14f, p);
+        Bld.Warehouse(root, G(c.x + 44f, c.z - 28f), 34f, 18f, 8f, p, rnd.Next(9999), true);
+        Bld.Sandbag(root, G(c.x - 8f, c.z - 40f), 22f, 0f, new Color(0.55f, 0.50f, 0.38f));
+        Bld.Sandbag(root, G(c.x + 14f, c.z + 40f), 20f, 90f, new Color(0.55f, 0.50f, 0.38f));
+        Bld.Car(root, G(c.x + 2f, c.z - 6f), 66f, new Color(0.40f, 0.42f, 0.36f));
+        Bld.Fence(root, G(c.x - 60f, c.z - 60f), G(c.x + 60f, c.z - 60f), 2.2f, new Color(0.46f, 0.46f, 0.44f));
     }
 
+    // 油井：抽油机、储罐
     static void OilField(Transform root, Pal p, Vector3 c, System.Random rnd)
     {
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 6; i++)
         {
-            float px = c.x - 30f + (i % 2) * 44f;
-            float pz = c.z - 26f + (i / 2) * 40f;
+            float px = c.x - 90f + (i % 3) * 90f;
+            float pz = c.z - 70f + (i / 3) * 120f;
             var t = new GameObject("Pump").transform;
             t.SetParent(root, false);
             t.position = G(px, pz);
-            Kit.Cube(t, t.TransformPoint(new Vector3(0f, 1.4f, 0f)), new Vector3(5.5f, 2.8f, 3.2f), p.metal, "frame", true);
-            Kit.Cube(t, t.TransformPoint(new Vector3(0f, 3.4f, 0f)), new Vector3(1.2f, 1.4f, 1.2f), p.trim, "head", true);
+            Kit.Cube(t, t.TransformPoint(new Vector3(0f, 2.2f, 0f)), new Vector3(11f, 4.4f, 6f), p.metal, "frame", true);
+            Kit.Cube(t, t.TransformPoint(new Vector3(0f, 5.4f, 0f)), new Vector3(2.4f, 2.2f, 2.4f), p.trim, "head", true);
             t.gameObject.isStatic = true;
         }
-        Bld.Tank(root, G(c.x + 18f, c.z + 34f), 4.2f, 8f, new Color(0.70f, 0.68f, 0.62f));
-        Bld.Tank(root, G(c.x + 30f, c.z + 34f), 4.2f, 8f, new Color(0.70f, 0.68f, 0.62f));
-        Bld.Warehouse(root, G(c.x - 20f, c.z + 34f), 24f, 12f, 6.5f, p, rnd.Next(999), false);
-        Bld.Container(root, G(c.x + 4f, c.z - 2f), 0f, new Color(0.66f, 0.52f, 0.24f), false);
-        Bld.Car(root, G(c.x + 40f, c.z + 2f), 100f, new Color(0.70f, 0.66f, 0.58f));
+        Bld.Tank(root, G(c.x + 40f, c.z + 100f), 9f, 18f, new Color(0.70f, 0.68f, 0.62f));
+        Bld.Tank(root, G(c.x + 66f, c.z + 100f), 9f, 18f, new Color(0.70f, 0.68f, 0.62f));
+        Bld.Warehouse(root, G(c.x - 60f, c.z + 100f), 50f, 26f, 9f, p, rnd.Next(9999), false);
+        Bld.Container(root, G(c.x + 10f, c.z - 20f), 0f, new Color(0.66f, 0.52f, 0.24f), false);
+        Bld.Car(root, G(c.x + 90f, c.z + 10f), 100f, new Color(0.70f, 0.66f, 0.58f));
     }
 
+    // 矿场：棚屋、石堆、传送带
     static void Mine(Transform root, Pal p, Vector3 c, System.Random rnd, MapSpec spec)
     {
-        Bld.Warehouse(root, G(c.x - 18f, c.z + 10f), 30f, 16f, 8f, p, rnd.Next(999), true);
-        Bld.Warehouse(root, G(c.x + 26f, c.z - 26f), 20f, 12f, 6f, p, rnd.Next(999), false);
-        for (int i = 0; i < 10; i++)
+        Bld.Warehouse(root, G(c.x - 50f, c.z + 30f), 64f, 34f, 14f, p, rnd.Next(9999), true);
+        Bld.Warehouse(root, G(c.x + 80f, c.z - 70f), 44f, 24f, 9f, p, rnd.Next(9999), false);
+        for (int i = 0; i < 14; i++)
         {
-            float px = c.x + Mathf.Lerp(-44f, 44f, (float)rnd.NextDouble());
-            float pz = c.z + Mathf.Lerp(-44f, 20f, (float)rnd.NextDouble());
-            Bld.Rock(root, G(px, pz), 2.6f + (float)rnd.NextDouble() * 5.5f, spec.rock);
+            float px = c.x + Mathf.Lerp(-130f, 130f, (float)rnd.NextDouble());
+            float pz = c.z + Mathf.Lerp(-130f, 60f, (float)rnd.NextDouble());
+            Bld.Rock(root, G(px, pz), 6f + (float)rnd.NextDouble() * 13f, spec.rock);
         }
-
         var t = new GameObject("Conveyor").transform;
         t.SetParent(root, false);
-        t.position = G(c.x + 6f, c.z + 26f);
+        t.position = G(c.x + 16f, c.z + 70f);
         t.rotation = Quaternion.Euler(0f, 26f, 0f);
-        Kit.Cube(t, t.TransformPoint(new Vector3(0f, 3.2f, 0f)), new Vector3(2.4f, 0.5f, 26f), p.metal, "belt", true);
-        for (int i = 0; i < 4; i++)
-            Kit.Cube(t, t.TransformPoint(new Vector3(0f, 1.6f, -10f + i * 6.5f)), new Vector3(0.6f, 3.2f, 0.6f), p.trim, "leg", true);
+        Kit.Cube(t, t.TransformPoint(new Vector3(0f, 6.4f, 0f)), new Vector3(4.2f, 0.8f, 60f), p.metal, "belt", true);
+        for (int i = 0; i < 5; i++)
+            Kit.Cube(t, t.TransformPoint(new Vector3(0f, 3.2f, -24f + i * 12f)), new Vector3(1.0f, 6.4f, 1.0f), p.trim, "leg", true);
         t.gameObject.isStatic = true;
 
-        Bld.Sandbag(root, G(c.x - 2f, c.z - 30f), 12f, 10f, new Color(0.55f, 0.50f, 0.38f));
-        Bld.Car(root, G(c.x + 36f, c.z + 8f), 140f, new Color(0.62f, 0.54f, 0.38f));
+        Bld.Sandbag(root, G(c.x - 4f, c.z - 80f), 24f, 10f, new Color(0.55f, 0.50f, 0.38f));
+        Bld.Car(root, G(c.x + 100f, c.z + 20f), 140f, new Color(0.62f, 0.54f, 0.38f));
     }
 
+    // 废墟：断墙、残楼、石块
     static void Ruins(Transform root, Pal p, Vector3 c, System.Random rnd, MapSpec spec)
     {
-        Bld.House(root, G(c.x - 14f, c.z - 8f), 12f, 10f, 2, 3.1f, p, rnd.Next(999));
-        for (int i = 0; i < 6; i++)
+        Bld.House(root, G(c.x - 40f, c.z - 24f), 28f, 20f, 2, 3.8f, p, rnd.Next(9999));
+        Bld.House(root, G(c.x + 60f, c.z + 40f), 22f, 18f, 1, 3.8f, p, rnd.Next(9999));
+        for (int i = 0; i < 10; i++)
         {
-            float px = c.x + Mathf.Lerp(-38f, 38f, (float)rnd.NextDouble());
-            float pz = c.z + Mathf.Lerp(-38f, 34f, (float)rnd.NextDouble());
-            float len = 4f + (float)rnd.NextDouble() * 9f;
+            float px = c.x + Mathf.Lerp(-110f, 110f, (float)rnd.NextDouble());
+            float pz = c.z + Mathf.Lerp(-110f, 90f, (float)rnd.NextDouble());
+            float len = 8f + (float)rnd.NextDouble() * 20f;
             var t = new GameObject("BrokenWall").transform;
             t.SetParent(root, false);
             t.position = G(px, pz);
             t.rotation = Quaternion.Euler(0f, (float)rnd.NextDouble() * 180f, 0f);
-            Kit.Cube(t, t.TransformPoint(new Vector3(0f, 1.1f, 0f)), new Vector3(len, 2.2f, 0.4f), p.wall, "wall", true);
+            Kit.Cube(t, t.TransformPoint(new Vector3(0f, 1.6f, 0f)), new Vector3(len, 3.2f, 0.6f), p.wall, "wall", true);
             t.gameObject.isStatic = true;
         }
-        for (int i = 0; i < 5; i++)
-            Bld.Rock(root, G(c.x + Mathf.Lerp(-30f, 30f, (float)rnd.NextDouble()), c.z + Mathf.Lerp(-30f, 30f, (float)rnd.NextDouble())), 2.2f + (float)rnd.NextDouble() * 3f, spec.rock);
-        Bld.Container(root, G(c.x + 22f, c.z + 22f), 40f, new Color(0.60f, 0.40f, 0.26f), false);
-        Bld.Sandbag(root, G(c.x - 4f, c.z + 12f), 9f, 30f, new Color(0.55f, 0.50f, 0.38f));
+        for (int i = 0; i < 8; i++)
+            Bld.Rock(root, G(c.x + Mathf.Lerp(-100f, 100f, (float)rnd.NextDouble()), c.z + Mathf.Lerp(-100f, 100f, (float)rnd.NextDouble())), 4f + (float)rnd.NextDouble() * 8f, spec.rock);
+        Bld.Container(root, G(c.x + 70f, c.z + 70f), 40f, new Color(0.60f, 0.40f, 0.26f), false);
+        Bld.Sandbag(root, G(c.x - 10f, c.z + 30f), 18f, 30f, new Color(0.55f, 0.50f, 0.38f));
     }
 
     // ---------------- 植被与散落物 ----------------
     static void Scatter(Transform root, MapSpec spec)
     {
         var rnd = new System.Random(spec.seed * 71 + 13);
-        int trees = spec.style == 0 ? 150 : 45;
+        int trees = spec.style == 0 ? 520 : 140;
         int placed = 0, guard = 0;
         while (placed < trees && guard < trees * 30)
         {
@@ -536,29 +577,29 @@ public static class World
             float x = Mathf.Lerp(-Half + 40f, Half - 40f, (float)rnd.NextDouble());
             float z = Mathf.Lerp(-Half + 40f, Half - 40f, (float)rnd.NextDouble());
             if (Terr.HeightAt(x, z) < 1.2f) continue;
-            if (NearPoi(x, z, 12f)) continue;
+            if (NearPoi(x, z, 30f)) continue;
             float s = 0.85f + (float)rnd.NextDouble() * 0.55f;
             Bld.Tree(root, G(x, z), s, spec.leaf * (0.9f + (float)rnd.NextDouble() * 0.25f), spec.style == 0 && rnd.Next(3) == 0);
             placed++;
         }
 
-        int rocks = spec.style == 0 ? 55 : 90;
+        int rocks = spec.style == 0 ? 260 : 380;
         for (int i = 0; i < rocks; i++)
         {
             float x = Mathf.Lerp(-Half + 30f, Half - 30f, (float)rnd.NextDouble());
             float z = Mathf.Lerp(-Half + 30f, Half - 30f, (float)rnd.NextDouble());
             if (Terr.HeightAt(x, z) < 0.8f) continue;
-            if (NearPoi(x, z, 8f)) continue;
+            if (NearPoi(x, z, 20f)) continue;
             Bld.Rock(root, G(x, z), 1.2f + (float)rnd.NextDouble() * 2.4f, spec.rock);
         }
 
-        int cov = spec.style == 0 ? 24 : 14;
+        int cov = spec.style == 0 ? 70 : 45;
         for (int i = 0; i < cov; i++)
         {
             float x = Mathf.Lerp(-Half + 60f, Half - 60f, (float)rnd.NextDouble());
             float z = Mathf.Lerp(-Half + 60f, Half - 60f, (float)rnd.NextDouble());
             if (Terr.HeightAt(x, z) < 1.2f) continue;
-            if (NearPoi(x, z, 6f)) continue;
+            if (NearPoi(x, z, 14f)) continue;
             if (i % 3 == 0) Bld.Sandbag(root, G(x, z), 6f + (float)rnd.NextDouble() * 5f, (float)rnd.NextDouble() * 180f, new Color(0.54f, 0.49f, 0.37f));
             else if (i % 3 == 1) Bld.Crate(root, G(x, z), 1.1f, spec.mats[5], (float)rnd.NextDouble() * 90f);
             else Bld.Car(root, G(x, z), (float)rnd.NextDouble() * 180f, new Color(0.44f, 0.46f, 0.42f));
@@ -586,7 +627,7 @@ public static class World
             float z = cz + Mathf.Sin(a) * rr;
             float h = Terr.HeightAt(x, z);
             if (h < 1f) continue;
-            if (Physics.CheckSphere(new Vector3(x, h + 1.2f, z), 0.85f)) continue;
+            if (Physics.CheckSphere(new Vector3(x, h + 1.2f, z), 1.2f)) continue;
             return new Vector3(x, h + 0.35f, z);
         }
         float hx = Terr.HeightAt(cx, cz);

@@ -67,11 +67,11 @@ jobs:
           set -e
           APK=$(find unity/build -name '*.apk' | head -n1)
           echo "使用产物: $APK"
-          cp "$APK" COVEPVP-unity-3.2.0.apk
+          cp "$APK" COVEPVP-unity-3.3.0.apk
           if ! gh release view latest --repo "$REPO" >/dev/null 2>&1; then
             gh release create latest --repo "$REPO" --title "COVEPVP 最新安装包" --notes "Unity 原生版 APK（GitHub Actions 自动构建）"
           fi
           gh release view latest --repo "$REPO" --json assets -q '.assets[].name' | grep -i '\.apk$' | while read -r n; do
             gh release delete-asset latest "$n" -y --repo "$REPO" || true
           done
-          gh release upload latest COVEPVP-unity-3.2.0.apk --clobber --repo "$REPO"
+          gh release upload latest COVEPVP-unity-3.3.0.apk --clobber --repo "$REPO"
