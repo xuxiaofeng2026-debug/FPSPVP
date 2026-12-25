@@ -8,17 +8,7 @@ public class MapSpec
     public string title;
     public string tip;
     public Color sky;
-    public Color ground;          // 平行光
-        var lgo = new GameObject("Sun");
-        lgo.transform.SetParent(root, false);
-        var sun = lgo.AddComponent<Light>();
-        sun.type = LightType.Directional;
-        sun.intensity = 1.1f;
-        sun.color = spec.id == "desert" ? new Color(1f, 0.94f, 0.80f) : new Color(1f, 0.98f, 0.92f);
-        sun.shadows = LightShadows.None;
-        lgo.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
-
-        // 地面底色
+    public Color ground;
     public Color groundLine;
     public Color fog;
     public Color[] mats = new Color[6]; // 0 墙 1 墙2 2 木箱 3 木箱2 4 金属 5 顶棚
@@ -143,6 +133,16 @@ public static class World
         RenderSettings.fogEndDistance = 190f;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.55f);
+
+        // 平行光
+        var lgo = new GameObject("Sun");
+        lgo.transform.SetParent(root, false);
+        var sun = lgo.AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.intensity = 1.1f;
+        sun.color = spec.id == "desert" ? new Color(1f, 0.94f, 0.80f) : new Color(1f, 0.98f, 0.92f);
+        sun.shadows = LightShadows.None;
+        lgo.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
 
         // 地面
         var tex = Kit.Grid(spec.ground, spec.groundLine, Color.white, 128, 32);
