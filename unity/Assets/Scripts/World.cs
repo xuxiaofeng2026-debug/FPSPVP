@@ -97,7 +97,7 @@ public static class World
         var island = new MapSpec
         {
             id = "island", title = "格里恩岛", style = 0, seed = 7,
-            tip = "8 个据点：旧港镇巷战、北湾港集装箱、铁炉厂区厂房、雷达高地、麦田村、采石场。可上楼顶、翻窗、翻越矮墙。",
+            tip = "8×8 公里海岛 · 11 个据点：旧城主城巷战、北湾港集装箱、铁炉工业区、雷达山、麦田村、断崖采石场、湖畔渔村、加油站、南哨所、水电站、西岭农场。可上楼顶、翻窗、翻墙。",
             sky = new Color(0.55f, 0.69f, 0.80f), ground = new Color(0.40f, 0.46f, 0.36f),
             groundLine = new Color(0.52f, 0.58f, 0.47f), fog = new Color(0.62f, 0.73f, 0.80f),
             road = new Color(0.20f, 0.20f, 0.21f), water = new Color(0.13f, 0.32f, 0.42f),
@@ -113,7 +113,7 @@ public static class World
         var desert = new MapSpec
         {
             id = "desert", title = "米拉玛沙漠", style = 1, seed = 21,
-            tip = "沙丘镇平顶房、旧油井储罐、南矿场、检查站、半埋废墟。视野开阔，远距离对枪为主。",
+            tip = "8×8 公里沙漠 · 6 个据点：沙丘镇平顶房、旧油井储罐、南矿场、公路检查站、半埋废墟、沙丘加油站。视野开阔，远距离对枪为主。",
             sky = new Color(0.84f, 0.78f, 0.64f), ground = new Color(0.78f, 0.68f, 0.48f),
             groundLine = new Color(0.66f, 0.56f, 0.38f), fog = new Color(0.86f, 0.79f, 0.64f),
             road = new Color(0.30f, 0.27f, 0.23f), water = new Color(0.20f, 0.34f, 0.36f),
