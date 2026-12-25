@@ -29,6 +29,16 @@ jobs:
           key: Library-Android-${{ hashFiles('unity/Packages/**', 'unity/ProjectSettings/**') }}
           restore-keys: Library-Android-
 
+      - name: 配置 Gradle 重试（规避 Maven 429）
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat >> "$HOME/.gradle/gradle.properties" <<'EOF'
+          systemProp.org.gradle.internal.repository.max.retries=8
+          systemProp.org.gradle.internal.repository.initial.backoff=3000
+          org.gradle.internal.http.connectionTimeout=120000
+          org.gradle.internal.http.socketTimeout=120000
+          EOF
+
       - name: Unity 构建 Android APK
         uses: game-ci/unity-builder@v4
         env:
