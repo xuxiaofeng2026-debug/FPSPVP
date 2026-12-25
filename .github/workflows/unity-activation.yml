@@ -1,6 +1,9 @@
 name: 生成 Unity 激活文件（.alf）
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'unity/activation/**'
 
 permissions:
   contents: read
