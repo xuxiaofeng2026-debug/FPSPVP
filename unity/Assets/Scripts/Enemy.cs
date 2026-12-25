@@ -138,10 +138,19 @@ public class Enemy : MonoBehaviour
         }
 
         Vector3 np = transform.position + want * dt;
-        float lim = World.Half - 2.5f;
+        float lim = World.Half - 10f;
         np.x = Mathf.Clamp(np.x, -lim, lim);
         np.z = Mathf.Clamp(np.z, -lim, lim);
-        np.y = 0f;
+
+        float gh = World.SampleHeight(np.x, np.z);
+        if (gh < 0.5f || Mathf.Abs(gh - transform.position.y) > 1.1f)
+        {
+            // 不下水、不硬爬陡坡
+            np.x = transform.position.x;
+            np.z = transform.position.z;
+            gh = transform.position.y;
+        }
+        np.y = Mathf.Max(gh, -1f);
         transform.position = np;
 
         // 射击

@@ -22,6 +22,13 @@ public class GameBoot : MonoBehaviour
     public float timeLeft = 300f;
     public bool vibrateOn = true;
 
+    public Camera mapCam;
+    public RenderTexture mapRT;
+    bool mapOpen;
+    float mapTimer;
+    string zoneName = "野外";
+    float zoneTimer;
+
     float hitMarkerT;
     float hurtT;
     float lastVib;
@@ -42,7 +49,7 @@ public class GameBoot : MonoBehaviour
     // UI 布局
     float uiScale = 1f;
     float uiW = 1280f;
-    Rect rCard1, rCard2, rStart, rVib, rPause, rFire, rJump, rReload, rCrouch, rJoy, rResume, rRetry, rLobby, rRetry2, rLobby2;
+    Rect rCard1, rCard2, rStart, rVib, rPause, rMap, rFire, rJump, rReload, rCrouch, rJoy, rResume, rRetry, rLobby, rRetry2, rLobby2;
     Vector2 joyCenter;
 
     GUIStyle sTitle, sSub, sBig, sMid, sSmall, sBtn, sCenter, sLeft;
@@ -65,10 +72,53 @@ public class GameBoot : MonoBehaviour
         cam = go.AddComponent<Camera>();
         cam.fieldOfView = 74f;
         cam.nearClipPlane = 0.05f;
-        cam.farClipPlane = 420f;
+        cam.farClipPlane = 700f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.56f, 0.70f, 0.80f);
         go.transform.position = new Vector3(0f, 1.6f, 26f);
+    }
+
+    // 俯视小地图相机（手动渲染，省性能）
+    void CreateMapCam()
+    {
+        if (mapCam != null) return;
+        var go = new GameObject("MapCam");
+        mapCam = go.AddComponent<Camera>();
+        mapCam.orthographic = true;
+        mapCam.orthographicSize = 170f;
+        mapCam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        mapCam.clearFlags = CameraClearFlags.SolidColor;
+        mapCam.backgroundColor = new Color(0.05f, 0.08f, 0.10f);
+        mapCam.nearClipPlane = 1f;
+        mapCam.farClipPlane = 820f;
+        mapCam.depth = -10f;
+        mapCam.enabled = false;
+        mapRT = new RenderTexture(512, 512, 16);
+        mapRT.filterMode = FilterMode.Bilinear;
+        mapCam.targetTexture = mapRT;
+    }
+
+    void RenderMap()
+    {
+        if (mapCam == null || player == null) return;
+        Vector3 pp = player.transform.position;
+        if (mapOpen)
+        {
+            mapCam.orthographicSize = World.Half * 1.03f;
+            mapCam.transform.position = new Vector3(0f, 420f, 0f);
+        }
+        else
+        {
+            mapCam.orthographicSize = 165f;
+            mapCam.transform.position = new Vector3(pp.x, pp.y + 360f, pp.z);
+        }
+        mapCam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        bool fog = RenderSettings.fog;
+        RenderSettings.fog = false;
+        mapCam.enabled = true;
+        mapCam.Render();
+        mapCam.enabled = false;
+        RenderSettings.fog = fog;
     }
 
     /* ---------------- 开局 / 重置 ---------------- */
@@ -88,8 +138,13 @@ public class GameBoot : MonoBehaviour
         worldRoot = World.Build(spec, null);
 
         // 玩家
+        CreateMapCam();
+        mapOpen = false;
+        zoneName = World.PoiAt(World.Spawns[0]);
         var go = new GameObject("Player");
-        go.transform.position = spec.spawns[0];
+        Vector3 sp = World.Spawns[0];
+        sp.y = World.SampleHeight(sp.x, sp.z) + 0.6f;
+        go.transform.position = sp;
         var cc = go.AddComponent<CharacterController>();
         cc.height = 1.8f;
         cc.radius = 0.4f;
@@ -100,11 +155,13 @@ public class GameBoot : MonoBehaviour
         var rig = go.AddComponent<PlayerRig>();
         rig.cc = cc;
         rig.cam = cam;
-        rig.yaw = 180f;
+        float lookX = World.Pois.Count > 0 ? World.Pois[0].pos.x - sp.x : 0f;
+        float lookZ = World.Pois.Count > 0 ? World.Pois[0].pos.z - sp.z : 1f;
+        rig.yaw = Mathf.Atan2(lookX, lookZ) * Mathf.Rad2Deg;
         player = rig;
 
         cam.transform.position = go.transform.position + Vector3.up * 1.62f;
-        cam.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        cam.transform.rotation = Quaternion.Euler(0f, rig.yaw, 0f);
 
         kills = 0;
         deaths = 0;
@@ -123,9 +180,11 @@ public class GameBoot : MonoBehaviour
 
     void SpawnWave(MapSpec spec)
     {
-        for (int i = 1; i < spec.spawns.Length && i <= 6; i++)
+        for (int i = 1; i < World.Spawns.Length && i <= 6; i++)
         {
-            var e = Enemy.Spawn(spec.spawns[i] + Vector3.up * 0.1f, worldRoot, player.transform, new Color(0.72f, 0.32f, 0.28f));
+            Vector3 ep = World.Spawns[i];
+            ep.y = World.SampleHeight(ep.x, ep.z) + 0.3f;
+            var e = Enemy.Spawn(ep, worldRoot, player.transform, new Color(0.72f, 0.32f, 0.28f));
             enemies.Add(e);
         }
     }
@@ -141,17 +200,19 @@ public class GameBoot : MonoBehaviour
     {
         if (phase != Phase.Play) return;
         if (AliveCount() >= 6) return;
-        var spec = World.Get(mapId);
-        int idx = Random.Range(1, spec.spawns.Length);
-        var e = Enemy.Spawn(spec.spawns[idx] + Vector3.up * 0.1f, worldRoot, player.transform, new Color(0.72f, 0.32f, 0.28f));
+        int idx = Random.Range(1, World.Spawns.Length);
+        Vector3 ep = World.Spawns[idx];
+        ep.y = World.SampleHeight(ep.x, ep.z) + 0.3f;
+        var e = Enemy.Spawn(ep, worldRoot, player.transform, new Color(0.72f, 0.32f, 0.28f));
         enemies.Add(e);
     }
 
     public void RespawnPlayer()
     {
         if (player == null) return;
-        var spec = World.Get(mapId);
-        player.transform.position = spec.spawns[0] + Vector3.up * 0.2f;
+        Vector3 sp = World.Spawns[0];
+        sp.y = World.SampleHeight(sp.x, sp.z) + 0.6f;
+        player.transform.position = sp;
     }
 
     /* ---------------- 回调 ---------------- */
@@ -170,6 +231,12 @@ public class GameBoot : MonoBehaviour
     public void OnHitMarker()
     {
         hitMarkerT = 0.14f;
+    }
+
+    public void OnMantle()
+    {
+        ShowToast("翻越 +1");
+        Vibrate();
     }
 
     public void OnReloadStart()
@@ -224,6 +291,7 @@ public class GameBoot : MonoBehaviour
         rReload = new Rect(uiW - 410f, 400f, 104f, 104f);
         rCrouch = new Rect(uiW - 250f, 356f, 104f, 104f);
         rPause = new Rect(uiW - 76f, 22f, 52f, 52f);
+        rMap = new Rect(uiW - 136f, 22f, 52f, 52f);
 
         joyCenter = new Vector2(160f, 560f);
         rJoy = new Rect(joyCenter.x - 105f, joyCenter.y - 105f, 210f, 210f);
@@ -310,11 +378,33 @@ public class GameBoot : MonoBehaviour
         }
 
         if (Time.frameCount % 90 == 0) RespawnTick();
+
+        if (phase == Phase.Play && player != null)
+        {
+            mapTimer -= dt;
+            if (mapTimer <= 0f)
+            {
+                mapTimer = 0.16f;
+                RenderMap();
+            }
+            zoneTimer -= dt;
+            if (zoneTimer <= 0f)
+            {
+                zoneTimer = 0.6f;
+                string z = World.PoiAt(player.transform.position);
+                if (z != zoneName)
+                {
+                    zoneName = z;
+                    ShowToast("进入 " + z);
+                }
+            }
+        }
     }
 
     void TouchDown(int id, Vector2 p)
     {
         if (rPause.Contains(p)) { PauseGame(); return; }
+        if (rMap.Contains(p)) { mapOpen = !mapOpen; mapTimer = 0f; return; }
         if (rFire.Contains(p)) { fireId = id; fireHeld = true; return; }
         if (rJump.Contains(p)) { jumpQueued = true; return; }
         if (rReload.Contains(p)) { if (player != null) player.Reload(); return; }
@@ -408,6 +498,8 @@ public class GameBoot : MonoBehaviour
         enemies.Clear();
         if (player != null) { player.cam = null; player.enabled = false; Destroy(player.gameObject); }
         player = null;
+        mapOpen = false;
+        if (mapCam != null) { Destroy(mapCam.targetTexture); Destroy(mapCam.gameObject); mapCam = null; mapRT = null; }
     }
 
     void TapPause(Vector2 p)
@@ -492,6 +584,7 @@ public class GameBoot : MonoBehaviour
         else
         {
             DrawHud();
+            if (mapOpen) DrawBigMap();
             if (phase == Phase.Pause) DrawPause();
             if (phase == Phase.Dead) DrawDead();
         }
@@ -509,7 +602,7 @@ public class GameBoot : MonoBehaviour
 
         var sb = new GUIStyle(sSub);
         sb.normal.textColor = new Color(0.75f, 0.82f, 0.78f);
-        GUI.Label(new Rect(0, 152f, uiW, 30f), "原生 Unity 版 · 74×74 外场 · 触屏操作", sb);
+        GUI.Label(new Rect(0, 152f, uiW, 30f), "原生 Unity 版 · 1800×1800 米大地图 · 8 据点可上楼 · 触屏操作", sb);
 
         DrawCard(rCard1, World.All[0].title, World.All[0].tip, selectedId == World.All[0].id);
         DrawCard(rCard2, World.All[1].title, World.All[1].tip, selectedId == World.All[1].id);
@@ -581,6 +674,25 @@ public class GameBoot : MonoBehaviour
         pb.normal.textColor = Color.white;
         GUI.Label(rPause, "II", pb);
 
+        // 当前区域
+        var zs = new GUIStyle(sSmall);
+        zs.normal.textColor = new Color(0.85f, 0.92f, 0.88f, 0.9f);
+        GUI.Label(new Rect(uiW * 0.5f - 160f, 66f, 320f, 24f), zoneName, zs);
+
+        // 小地图
+        if (mapRT != null && !mapOpen)
+        {
+            Rect mr = new Rect(uiW - 208f, 88f, 180f, 180f);
+            Fill(new Rect(mr.x - 3f, mr.y - 3f, mr.width + 6f, mr.height + 6f), new Color(0f, 0f, 0f, 0.35f));
+            GUI.DrawTexture(mr, mapRT);
+            float mx = mr.x + mr.width * 0.5f;
+            float my = mr.y + mr.height * 0.5f;
+            Disc(new Rect(mx - 7f, my - 7f, 14f, 14f), new Color(0.35f, 0.95f, 0.60f, 0.95f));
+        }
+
+        // 地图按钮
+        DrawBtn(rMap, "图", new Color(0.2f, 0.35f, 0.55f, 0.55f));
+
         // 准星
         var cx = uiW * 0.5f;
         var cy = 360f;
@@ -639,6 +751,43 @@ public class GameBoot : MonoBehaviour
             ts.normal.textColor = new Color(1f, 1f, 1f, Mathf.Clamp01(toastT));
             GUI.Label(new Rect(0, 610f, uiW, 30f), toast, ts);
         }
+    }
+
+    void DrawBigMap()
+    {
+        Fill(new Rect(0f, 0f, uiW, 720f), new Color(0.02f, 0.04f, 0.03f, 0.92f));
+        if (mapRT == null) return;
+
+        float size = 660f;
+        Rect mr = new Rect((uiW - size) * 0.5f, 34f, size, size);
+        Fill(new Rect(mr.x - 4f, mr.y - 4f, mr.width + 8f, mr.height + 8f), new Color(1f, 1f, 1f, 0.16f));
+        GUI.DrawTexture(mr, mapRT);
+
+        float ppm = size / (World.Half * 2f * 1.03f);
+        float mx = mr.x + mr.width * 0.5f;
+        float my = mr.y + mr.height * 0.5f;
+
+        var lb = new GUIStyle(sSmall);
+        lb.normal.textColor = new Color(1f, 1f, 1f, 0.92f);
+        for (int i = 0; i < World.Pois.Count; i++)
+        {
+            var poi = World.Pois[i];
+            float px = mx + poi.pos.x * ppm;
+            float py = my - poi.pos.z * ppm;
+            Fill(new Rect(px - 3f, py - 3f, 6f, 6f), new Color(1f, 0.85f, 0.35f, 0.95f));
+            GUI.Label(new Rect(px - 60f, py + 4f, 120f, 20f), poi.name, lb);
+        }
+
+        if (player != null)
+        {
+            float px = mx + player.transform.position.x * ppm;
+            float py = my - player.transform.position.z * ppm;
+            Disc(new Rect(px - 8f, py - 8f, 16f, 16f), new Color(0.35f, 0.98f, 0.62f, 1f));
+        }
+
+        var h = new GUIStyle(sMid);
+        h.normal.textColor = Color.white;
+        GUI.Label(new Rect(0f, 700f, uiW, 20f), "点击右上角「图」关闭地图", h);
     }
 
     void DrawBtn(Rect r, string label, Color c)

@@ -65,7 +65,47 @@ public class PlayerRig : MonoBehaviour
     public void Jump()
     {
         if (!alive) return;
-        if (cc != null && cc.isGrounded) vy = jumpSpeed;
+        if (cc == null) return;
+        // 先尝试翻越（矮墙 / 箱子 / 窗台 / 集装箱）
+        if (TryMantle()) return;
+        if (cc.isGrounded) vy = jumpSpeed;
+    }
+
+    // 翻越：正前方 1.1 米内有可站立平面、高度 0.5~2.4 米，且头顶有空间，则直接翻上去
+    bool TryMantle()
+    {
+        if (cam == null) return false;
+        Vector3 fwd = cam.transform.forward;
+        fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.01f) return false;
+        fwd.Normalize();
+
+        Vector3 origin = transform.position + Vector3.up * 0.95f;
+        RaycastHit wall;
+        if (!Physics.Raycast(origin, fwd, out wall, 1.15f)) return false;
+        if (wall.collider != null && wall.collider.GetComponentInParent<PlayerRig>() != null) return false;
+
+        Vector3 probe = wall.point + fwd * 0.42f + Vector3.up * 2.7f;
+        RaycastHit land;
+        if (!Physics.Raycast(probe, Vector3.down, out land, 3.1f)) return false;
+
+        float rise = land.point.y - transform.position.y;
+        if (rise < 0.55f || rise > 2.45f) return false;
+
+        float halfH = cc.height * 0.5f;
+        float r = cc.radius * 0.92f;
+        Vector3 center = land.point + fwd * 0.25f;
+        center.y = land.point.y + halfH + 0.06f;
+        if (Physics.CheckCapsule(center + Vector3.up * (halfH - r), center - Vector3.up * (halfH - r), r))
+            return false;
+
+        bool wasEnabled = cc.enabled;
+        cc.enabled = false;
+        transform.position = center;
+        cc.enabled = wasEnabled;
+        vy = 0f;
+        if (GameBoot.I != null) GameBoot.I.OnMantle();
+        return true;
     }
 
     public void Reload()

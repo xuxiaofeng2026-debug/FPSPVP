@@ -53,6 +53,19 @@ public static class Kit
         return m;
     }
 
+    static readonly System.Collections.Generic.Dictionary<int, Material> _cache = new System.Collections.Generic.Dictionary<int, Material>();
+
+    // 按颜色缓存材质，避免同类道具各自新材质导致 draw call 爆炸
+    public static Material SolidC(Color c)
+    {
+        int key = ((int)(c.r * 63f) << 18) | ((int)(c.g * 63f) << 12) | ((int)(c.b * 63f) << 6) | (int)(c.a * 63f);
+        Material m;
+        if (_cache.TryGetValue(key, out m) && m != null) return m;
+        m = Solid(c);
+        _cache[key] = m;
+        return m;
+    }
+
     public static Material Textured(Texture2D t, Color tint, float tiling)
     {
         var m = new Material(Lit);
