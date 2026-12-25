@@ -1,0 +1,19 @@
+name: 网页游戏语法检查
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: 提取并检查内联 JS
+        run: |
+          node -e "
+          const fs=require('fs');
+          const html=fs.readFileSync('game/index.html','utf8');
+          const m=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+          if(!m.length){console.error('no inline script');process.exit(1);}
+          fs.writeFileSync('/tmp/game.js',m.map(x=>x[1]).join('\n'));
+          "
+          node --check /tmp/game.js && echo "JS 语法 OK"
