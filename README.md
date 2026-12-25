@@ -1,21 +1,22 @@
-# FPSPVP · COVEPVP 游戏仓库
+# COVEPVP / FPSPVP
 
-当前游戏是 **Three.js 网页 3D 射击游戏**（`game/index.html` + `three.min.js`），
-不是 Unity 工程，所以之前的 Unity 打包工作流不适用，已替换为 JS 语法检查。
+## 这是什么
+一个 **Three.js 网页 3D 射击游戏** + 一个 **安卓 WebView 壳**，由 GitHub Actions 自动打成 APK。
 
-## 目录
-- `game/` 网页游戏源码（可直接用浏览器打开）
-- `CI使用说明.md` 旧的 Unity 打包说明（仅当以后改用 Unity 工程时参考）
+游戏本体在 `game/`，安卓壳在 `app/`（立项包名 `xin.glmegf.covepvp`）。
 
-## 官网
-https://glmegf-ef.xin/COVEPVP
-- 试玩：`/COVEPVP/game/index.html`
-- 地图资源：`/COVEPVP/assets/maps/`
+## 自动出包
+推送到 `main` 或手动运行 `构建 APK` 工作流：
+- 产物：`COVEPVP-3.0.56.apk`（Debug 签名，可直接安装）
+- 自动发布到本仓库 Release `latest`，官网下载区会自动出现按钮
 
-## 打包成 APK（待接入）
-网页版要变成安卓安装包，需要套一层 WebView 壳（Capacitor / Cordova），
-或继续用现有 APK 的 WebView 容器把 `game/` 打包进去。需要时我再补。
+## 本地看网页版
+直接用浏览器打开 `game/index.html`，或访问 https://glmegf-ef.xin/COVEPVP/game/index.html
 
 ## 地图
 - 海岛前哨（默认）
-- 沙漠遗迹（`?map=desert` 或大厅切换）
+- 沙漠遗迹（大厅切换，选择会记住）
+
+## 安装注意
+Debug 签名安装时手机可能提示「未知来源」，允许即可。
+要上架或长期分发，需要用你自己的 keystore 签 release 包。

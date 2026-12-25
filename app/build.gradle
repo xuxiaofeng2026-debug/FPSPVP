@@ -1,0 +1,21 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'xin.glmegf.covepvp'
+    compileSdk 34
+    defaultConfig {
+        applicationId "xin.glmegf.covepvp"
+        minSdk 21
+        targetSdk 34
+        versionCode 30056
+        versionName "3.0.56"
+    }
+    buildTypes {
+        debug { minifyEnabled false }
+        release { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
