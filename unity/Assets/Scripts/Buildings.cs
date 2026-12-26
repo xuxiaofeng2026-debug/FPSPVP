@@ -435,7 +435,7 @@ public static class Bld
         go.transform.position = pos + Vector3.up * (h * 0.5f);
         go.transform.localScale = new Vector3(r * 2f, h * 0.5f, r * 2f);
         var col = go.GetComponent<Collider>(); if (col != null) Object.Destroy(col);
-        var mr = go.GetComponent<Renderer>(); if (mr != null) mr.sharedMaterial = Tex.M(Tex.Kind.Rock, c * 1.2f, 0.16f, 0.12f, 0f);
+        var mr = go.GetComponent<Renderer>(); if (mr != null) mr.sharedMaterial = Tex.M(Tex.Kind.Metal, c * 1.1f, 0.3f, 0.45f, 0.6f);
         go.isStatic = true;
     }
 

@@ -143,7 +143,7 @@ public static class Tex
         switch (k)
         {
             case Kind.Grass: case Kind.Rock: case Kind.Sand: case Kind.Dirt: return 256;
-            case Kind.Skin: case Kind.Grime: return 64;
+            case Kind.Skin: return 64;
             default: return 128;
         }
     }
