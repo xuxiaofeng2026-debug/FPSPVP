@@ -151,16 +151,17 @@ public static class World
     static Vector3 G(float x, float z) { return new Vector3(x, Terr.HeightAt(x, z), z); }
 
     // ---------------- 主入口 ----------------
-    public static Transform Build(MapSpec spec, Transform parent)
+    // ---- 分阶段构建（给加载界面用）----
+    static Transform sRoot;
+    static Material sGround, sRoad;
+    static Pal sPal;
+    static Transform sTerrain;
+
+    public static Transform TerrainRoot { get { return sTerrain; } }
+    public static Material GroundMat { get { return sGround; } }
+
+    static void Basins(MapSpec spec)
     {
-        var root = new GameObject("World_" + spec.id).transform;
-        root.SetParent(parent, false);
-        Pois.Clear();
-
-        SetupLight(spec);
-
-        var defs = spec.style == 0 ? IslandDefs : DesertDefs;
-        var roads = spec.style == 0 ? IslandRoads : DesertRoads;
         var basins = new List<Terr.Basin>();
         if (spec.style == 0)
         {
@@ -174,9 +175,24 @@ public static class World
             basins.Add(new Terr.Basin(3200f, 2400f, 800f, -9f));
             basins.Add(new Terr.Basin(-1200f, -900f, 380f, -12f));
         }
-
         Terr.Half = Half;
         Terr.Generate(spec.style, spec.seed, basins);
+    }
+
+    // 阶段 1：建根节点 + 打光 + 生成高度场 + 压平据点/道路
+    public static Transform BeginBuild(MapSpec spec, Transform parent)
+    {
+        var root = new GameObject("World_" + spec.id).transform;
+        root.SetParent(parent, false);
+        sRoot = root;
+        Pois.Clear();
+
+        SetupLight(spec);
+
+        var defs = spec.style == 0 ? IslandDefs : DesertDefs;
+        var roads = spec.style == 0 ? IslandRoads : DesertRoads;
+
+        Basins(spec);
 
         for (int i = 0; i < defs.Length; i++)
         {
@@ -189,21 +205,58 @@ public static class World
         }
         Terr.FlattenRoads(new List<Vector3[]>(roads), 15f);
 
-        var groundMat = Terr.GroundMaterial(spec.style);
-        Terr.BuildChunks(root, groundMat);
+        sGround = Terr.GroundMaterial(spec.style);
+        sRoad = Tex.M(Tex.Kind.Asphalt, spec.road * 2.2f, 0.22f, 0.1f, 0f);
+
+        sTerrain = new GameObject("terrain").transform;
+        sTerrain.SetParent(root, false);
+        return root;
+    }
+
+    // 阶段 2：分批出地形网格
+    public static void BuildChunks(int from, int to)
+    {
+        Terr.BuildChunksInto(sTerrain, sGround, from, to);
+    }
+
+    // 阶段 3：水面 + 道路
+    public static void BuildWaterRoads(Transform root, MapSpec spec)
+    {
         Terr.BuildWater(root, spec.water);
+        var roads = spec.style == 0 ? IslandRoads : DesertRoads;
+        for (int i = 0; i < roads.Length; i++) Road(root, roads[i], 15f, sRoad);
+    }
 
-        var roadMat = Tex.M(Tex.Kind.Asphalt, spec.road * 2.2f, 0.22f, 0.1f, 0f);
-        for (int i = 0; i < roads.Length; i++) Road(root, roads[i], 15f, roadMat);
+    // 阶段 4：据点建筑 + 植被/杂物
+    public static void BuildProps(Transform root, MapSpec spec)
+    {
+        var defs = spec.style == 0 ? IslandDefs : DesertDefs;
+        sPal = Pal.Make(spec.mats);
+        for (int i = 0; i < defs.Length; i++) BuildPoi(root, spec, sPal, defs[i], i);
+    }
 
-        var pal = Pal.Make(spec.mats);
-        for (int i = 0; i < defs.Length; i++) BuildPoi(root, spec, pal, defs[i], i);
-
+    public static void BuildScatter(Transform root, MapSpec spec)
+    {
         Scatter(root, spec);
         Dress(root, spec);
-        Spawns = MakeSpawns(defs);
+    }
 
+    // 阶段 5：出生点 + 静态合批
+    public static void FinishBuild(Transform root, MapSpec spec)
+    {
+        var defs = spec.style == 0 ? IslandDefs : DesertDefs;
+        Spawns = MakeSpawns(defs);
         StaticBatchingUtility.Combine(root.gameObject);
+    }
+
+    public static Transform Build(MapSpec spec, Transform parent)
+    {
+        var root = BeginBuild(spec, parent);
+        BuildChunks(0, Terr.Chunks * Terr.Chunks);
+        BuildWaterRoads(root, spec);
+        BuildProps(root, spec);
+        BuildScatter(root, spec);
+        FinishBuild(root, spec);
         return root;
     }
 

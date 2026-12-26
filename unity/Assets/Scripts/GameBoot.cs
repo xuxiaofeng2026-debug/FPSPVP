@@ -1,7 +1,8 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Phase { Lobby, Play, Pause, Dead }
+public enum Phase { Lobby, Loading, Play, Pause, Dead }
 
 // 主控：状态机 / 输入 / HUD / 生成
 public class GameBoot : MonoBehaviour
@@ -34,6 +35,13 @@ public class GameBoot : MonoBehaviour
     float lastVib;
     string toast = "";
     float toastT;
+
+    // 加载界面
+    float loadP;
+    string loadText = "";
+    string loadErr = "";
+    float loadT;
+    bool loading;
 
     // 输入状态
     int joyId = -1;
@@ -149,20 +157,126 @@ public class GameBoot : MonoBehaviour
 
     public void StartGame(string id)
     {
+        if (loading) return;
         mapId = id;
-        Tex.Warm();                     // 预生成写实贴图（首次进入约 1~2 秒）
         var spec = World.Get(id);
+        if (spec == null) return;
 
+        loading = true;
+        loadP = 0f; loadErr = ""; loadT = 0f;
+        loadText = "准备生成世界…";
+        joyId = -1; lookId = -1; fireId = -1;
+        fireHeld = false; crouchHeld = false;
+        Time.timeScale = 1f;
+        phase = Phase.Loading;
+        StartCoroutine(LoadRoutine(spec));
+    }
+
+    void LoadFail(string where, System.Exception e)
+    {
+        loadErr = where + " 失败：" + e.GetType().Name + " " + e.Message;
+        loading = false;
+        Debug.LogError(loadErr);
+    }
+
+    IEnumerator LoadRoutine(MapSpec spec)
+    {
+        // 先让加载界面画出来（关键：不要同步做完再显示）
+        loadText = "初始化…";
+        yield return null;
+        yield return null;
+
+        loadText = "清理旧场景…";
+        loadP = 0.02f;
+        yield return null;
         if (worldRoot != null) Destroy(worldRoot.gameObject);
+        worldRoot = null;
         for (int i = 0; i < enemies.Count; i++) if (enemies[i] != null) Destroy(enemies[i].gameObject);
         enemies.Clear();
-        if (player != null) { player.cam = null; player.enabled = false; Destroy(player.gameObject); }
+        if (player != null) { player.cam = null; player.enabled = false; Destroy(player.gameObject); player = null; }
+        if (mapCam != null) { Destroy(mapCam.targetTexture); Destroy(mapCam.gameObject); mapCam = null; mapRT = null; }
+        Resources.UnloadUnusedAssets();
+        yield return null;
 
-        cam.backgroundColor = spec.sky;
-        cam.transform.rotation = Quaternion.identity;
-        worldRoot = World.Build(spec, null);
+        loadText = "生成写实材质（18 套 PBR 贴图）…";
+        loadP = 0.08f;
+        yield return null;
+        try { Tex.Warm(); } catch (System.Exception e) { LoadFail("贴图生成", e); }
+        if (loadErr.Length > 0) { yield return StartCoroutine(ErrBack()); yield break; }
+        yield return null;
 
-        // 玩家
+        loadText = "生成 8×8 公里高度场…";
+        loadP = 0.16f;
+        yield return null;
+        Transform root = null;
+        try { root = World.BeginBuild(spec, null); } catch (System.Exception e) { LoadFail("地形高度场", e); }
+        if (loadErr.Length > 0) { yield return StartCoroutine(ErrBack()); yield break; }
+        yield return null;
+
+        int total = Terr.Chunks * Terr.Chunks;
+        for (int i = 0; i < total; i += 2)
+        {
+            int to = Mathf.Min(total, i + 2);
+            loadText = "雕刻地形分块 " + to + " / " + total;
+            loadP = 0.18f + 0.46f * ((float)to / total);
+            yield return null;
+            try { World.BuildChunks(i, to); } catch (System.Exception e) { LoadFail("地形网格", e); }
+            if (loadErr.Length > 0) { yield return StartCoroutine(ErrBack()); yield break; }
+            yield return null;
+        }
+
+        loadText = "注入水面与公路…";
+        loadP = 0.66f;
+        yield return null;
+        try { World.BuildWaterRoads(root, spec); } catch (System.Exception e) { LoadFail("水面公路", e); }
+        if (loadErr.Length > 0) { yield return StartCoroutine(ErrBack()); yield break; }
+        yield return null;
+
+        loadText = "搭建主城 / 港口 / 工厂 / 军事基地…";
+        loadP = 0.72f;
+        yield return null;
+        try { World.BuildProps(root, spec); } catch (System.Exception e) { LoadFail("据点建筑", e); }
+        if (loadErr.Length > 0) { yield return StartCoroutine(ErrBack()); yield break; }
+        yield return null;
+
+        loadText = "种树、撒礁石、铺农田…";
+        loadP = 0.86f;
+        yield return null;
+        try { World.BuildScatter(root, spec); } catch (System.Exception e) { LoadFail("植被地形细节", e); }
+        if (loadErr.Length > 0) { yield return StartCoroutine(ErrBack()); yield break; }
+        yield return null;
+
+        worldRoot = root;
+        loadText = "合并静态网格（提速）…";
+        loadP = 0.93f;
+        yield return null;
+        try { World.FinishBuild(root, spec); } catch (System.Exception e) { LoadFail("静态合批", e); }
+
+        loadText = "部署玩家与敌人…";
+        loadP = 0.97f;
+        yield return null;
+        try { SetupPlayerAndEnemies(spec); } catch (System.Exception e) { LoadFail("玩家部署", e); }
+
+        loadP = 1f;
+        loadText = "进入战场";
+        yield return null;
+        yield return null;
+
+        loading = false;
+        phase = Phase.Play;
+        ShowToast(spec.title + " · 开始");
+    }
+
+    IEnumerator ErrBack()
+    {
+        loadT = 0f;
+        while (loadT < 3.5f) { loadT += Time.unscaledDeltaTime; yield return null; }
+        phase = Phase.Lobby;
+        loading = false;
+    }
+
+    void SetupPlayerAndEnemies(MapSpec spec)
+    {
         CreateMapCam();
         mapOpen = false;
         zoneName = World.PoiAt(World.Spawns[0]);
@@ -198,10 +312,8 @@ public class GameBoot : MonoBehaviour
         lookId = -1;
         fireId = -1;
 
+        cam.backgroundColor = spec.sky;
         SpawnWave(spec);
-        phase = Phase.Play;
-        Time.timeScale = 1f;
-        ShowToast(spec.title + " · " + "开始");
     }
 
     void SpawnWave(MapSpec spec)
@@ -349,6 +461,7 @@ public class GameBoot : MonoBehaviour
         if (hurtT > 0f) hurtT = Mathf.Max(0f, hurtT - dt * 1.6f);
         if (toastT > 0f) toastT -= dt;
 
+#if UNITY_EDITOR || UNITY_STANDALONE
         if (Input.GetMouseButtonDown(0))
         {
             Vector2 p = ScreenToUi(Input.mousePosition);
@@ -356,11 +469,11 @@ public class GameBoot : MonoBehaviour
             else if (phase == Phase.Pause) TapPause(p);
             else if (phase == Phase.Dead) TapDead(p);
         }
+#endif
 
-        if (phase == Phase.Lobby) return;
-        if (phase == Phase.Pause || phase == Phase.Dead) return;
+        if (phase == Phase.Loading) return;
 
-        // 触屏
+        // 触屏：任何阶段都先派发，由 TouchDown 按阶段分流（大厅/暂停/死亡也能点按钮）
         for (int i = 0; i < Input.touchCount; i++)
         {
             var t = Input.touches[i];
@@ -373,6 +486,8 @@ public class GameBoot : MonoBehaviour
                 default: TouchUp(t.fingerId); break;
             }
         }
+
+        if (phase != Phase.Play) return;
 
 #if UNITY_EDITOR || UNITY_STANDALONE
         DesktopInput();
@@ -436,6 +551,9 @@ public class GameBoot : MonoBehaviour
 
     void TouchDown(int id, Vector2 p)
     {
+        if (phase == Phase.Lobby) { TapLobby(p); return; }
+        if (phase == Phase.Pause) { TapPause(p); return; }
+        if (phase == Phase.Dead) { TapDead(p); return; }
         if (rPause.Contains(p)) { PauseGame(); return; }
         if (rMap.Contains(p)) { mapOpen = !mapOpen; mapTimer = 0f; return; }
         if (rFire.Contains(p)) { fireId = id; fireHeld = true; return; }
@@ -457,6 +575,7 @@ public class GameBoot : MonoBehaviour
         if (id == joyId) { joyNow = p; return; }
         if (id == lookId)
         {
+            if (phase != Phase.Play) { lookPrev = p; return; }
             Vector2 d = p - lookPrev;
             lookPrev = p;
             if (player != null) player.AddLook(d.x, invY ? -d.y : d.y);
@@ -617,6 +736,7 @@ public class GameBoot : MonoBehaviour
         UpdateLayout();
         GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(uiScale, uiScale, 1f));
 
+        if (phase == Phase.Loading) { DrawLoading(); return; }
         if (phase == Phase.Lobby) DrawLobby();
         else
         {
@@ -624,6 +744,52 @@ public class GameBoot : MonoBehaviour
             if (mapOpen) DrawBigMap();
             if (phase == Phase.Pause) DrawPause();
             if (phase == Phase.Dead) DrawDead();
+        }
+    }
+
+    static readonly string[] LoadTips =
+    {
+        "落地先抢枪，再找护甲，别空手跑进主城",
+        "高点视野好，但也是活靶子，开完枪就换位置",
+        "开车比跑图快，但引擎声会把附近的人叫来",
+        "医疗包要先打满血再补护甲，别反过来",
+        "圈外会持续掉血，提前 60 秒贴圈边走"
+    };
+
+    void DrawLoading()
+    {
+        Fill(new Rect(0, 0, uiW, 720f), new Color(0.03f, 0.05f, 0.04f, 1f));
+        Fill(new Rect(0, 0, uiW, 300f), new Color(0.10f, 0.32f, 0.20f, 0.28f));
+
+        var t = new GUIStyle(sTitle);
+        t.normal.textColor = new Color(0.42f, 0.94f, 0.62f);
+        GUI.Label(new Rect(0f, 150f, uiW, 80f), "COVEPVP", t);
+
+        var st = new GUIStyle(sMid);
+        st.normal.textColor = new Color(0.85f, 0.92f, 0.88f, 0.9f);
+        string mapName = World.Get(mapId) != null ? World.Get(mapId).title : "战场";
+        GUI.Label(new Rect(0f, 226f, uiW, 34f), mapName + " · 正在部署 8 公里战场", st);
+
+        float bw = Mathf.Min(560f, uiW - 160f);
+        float bx = uiW * 0.5f - bw * 0.5f, by = 360f;
+        Fill(new Rect(bx - 2f, by - 2f, bw + 4f, 26f), new Color(0f, 0f, 0f, 0.55f));
+        Fill(new Rect(bx, by, bw, 22f), new Color(1f, 1f, 1f, 0.10f));
+        Fill(new Rect(bx, by, bw * Mathf.Clamp01(loadP), 22f), new Color(0.35f, 0.88f, 0.55f, 0.95f));
+
+        var pt = new GUIStyle(sCenter);
+        pt.normal.textColor = Color.white;
+        GUI.Label(new Rect(bx, by - 34f, bw, 28f), loadText + "   " + Mathf.RoundToInt(loadP * 100f) + "%", pt);
+
+        int tipIdx = Mathf.Abs(Mathf.FloorToInt(Time.realtimeSinceStartup * 0.25f)) % LoadTips.Length;
+        var tp = new GUIStyle(sSmall);
+        tp.normal.textColor = new Color(0.78f, 0.85f, 0.80f, 0.85f);
+        GUI.Label(new Rect(0f, 430f, uiW, 26f), "小贴士：" + LoadTips[tipIdx], tp);
+
+        if (loadErr.Length > 0)
+        {
+            var er = new GUIStyle(sMid);
+            er.normal.textColor = new Color(1f, 0.55f, 0.5f);
+            GUI.Label(new Rect(60f, 520f, uiW - 120f, 120f), loadErr, er);
         }
     }
 

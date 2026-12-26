@@ -213,12 +213,18 @@ public static class Terr
     {
         var root = new GameObject("terrain").transform;
         root.SetParent(parent, false);
-        int cpc = CellsPerChunk;
+        BuildChunksInto(root, mat, 0, Chunks * Chunks);
+        return root;
+    }
 
-        for (int cz = 0; cz < Chunks; cz++)
+    // 分批构建（加载界面用）：idx = cz * Chunks + cx
+    public static void BuildChunksInto(Transform root, Material mat, int from, int to)
+    {
+        int cpc = CellsPerChunk;
+        for (int idx = from; idx < to; idx++)
         {
-            for (int cx = 0; cx < Chunks; cx++)
             {
+                int cx = idx % Chunks, cz = idx / Chunks;
                 int vn = cpc + 1;
                 var verts = new Vector3[vn * vn];
                 var uvs = new Vector2[vn * vn];
@@ -288,7 +294,6 @@ public static class Terr
                 go.isStatic = true;
             }
         }
-        return root;
     }
 
     public static Material WaterMaterial(Color c)
