@@ -9,22 +9,24 @@ Shader "COVE/Terrain4"
         _Tex3 ("Sand", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _Scale ("Tiling", Float) = 0.06
-        _Glossiness ("Smoothness", Range(0,1)) = 0.08
     }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
         LOD 300
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows
+        #pragma surface surf Lambert
         #pragma target 3.0
+        #pragma skip_variants SHADOWS_SCREEN SHADOWS_SOFT LIGHTMAP_ON DYNAMICLIGHTMAP_ON DIRLIGHTMAP_COMBINED DIRLIGHTMAP_SEPARATE LIGHTMAP_SHADOW_MIXING SHADOWS_SHADOWMASK FOG_EXP FOG_EXP2 _DETAIL_MULX2 _PARALLAXMAP _SPECULARHIGHLIGHTS_OFF _GLOSSYREFLECTIONS_OFF INSTANCING_ON
+        #pragma only_renderers gles3
+
         sampler2D _Tex0, _Tex1, _Tex2, _Tex3;
         fixed4 _Color;
-        half _Scale, _Glossiness;
+        half _Scale;
 
         struct Input { float3 worldPos; float3 worldNormal; float4 color : COLOR; INTERNAL_DATA };
 
-        void surf (Input IN, inout SurfaceOutputStandard o)
+        void surf (Input IN, inout SurfaceOutput o)
         {
             float2 uv = IN.worldPos.xz * _Scale;
             float3 g = tex2D(_Tex0, uv).rgb;
@@ -37,8 +39,6 @@ Shader "COVE/Terrain4"
             float3 alb = g * w.x + d * w.y + r * w.z + s * w.w;
 
             o.Albedo = alb * _Color.rgb;
-            o.Smoothness = _Glossiness;
-            o.Metallic = 0;
             o.Alpha = 1;
         }
         ENDCG

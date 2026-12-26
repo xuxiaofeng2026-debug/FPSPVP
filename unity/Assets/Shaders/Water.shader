@@ -18,6 +18,9 @@ Shader "COVE/Water"
         CGPROGRAM
         #pragma surface surf Standard alpha:fade
         #pragma target 3.0
+        #pragma skip_variants SHADOWS_SCREEN SHADOWS_SOFT LIGHTMAP_ON DYNAMICLIGHTMAP_ON DIRLIGHTMAP_COMBINED DIRLIGHTMAP_SEPARATE LIGHTMAP_SHADOW_MIXING SHADOWS_SHADOWMASK FOG_EXP FOG_EXP2 _DETAIL_MULX2 _PARALLAXMAP _SPECULARHIGHLIGHTS_OFF _GLOSSYREFLECTIONS_OFF INSTANCING_ON
+        #pragma only_renderers gles3
+
         sampler2D _Wave;
         fixed4 _Color, _Shallow;
         half _Smooth, _Alpha, _WaveScale, _Speed;
