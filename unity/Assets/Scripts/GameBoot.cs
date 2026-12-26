@@ -45,11 +45,13 @@ public class GameBoot : MonoBehaviour
     bool fireHeld;
     bool crouchHeld;
     bool jumpQueued;
+    bool invY;      // 视角上下反转
+    bool invStick;  // 摇杆上下反转
 
     // UI 布局
     float uiScale = 1f;
     float uiW = 1280f;
-    Rect rCard1, rCard2, rStart, rVib, rPause, rMap, rFire, rJump, rReload, rCrouch, rJoy, rResume, rRetry, rLobby, rRetry2, rLobby2;
+    Rect rCard1, rCard2, rStart, rVib, rPause, rMap, rFire, rJump, rReload, rCrouch, rJoy, rResume, rRetry, rLobby, rRetry2, rLobby2, rInvY, rInvStick, rSens;
     Vector2 joyCenter;
 
     GUIStyle sTitle, sSub, sBig, sMid, sSmall, sBtn, sCenter, sLeft;
@@ -63,6 +65,28 @@ public class GameBoot : MonoBehaviour
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
         CreateCamera();
         UpdateLayout();
+        invY = PlayerPrefs.GetInt("cove_invy", 0) == 1;
+        invStick = PlayerPrefs.GetInt("cove_invstick", 0) == 1;
+        sensStep = PlayerPrefs.GetInt("cove_sens", 1);
+        ApplySensitivity();
+    }
+
+    int sensStep = 1;
+    static readonly float[] SensValues = { 0.070f, 0.100f, 0.135f, 0.180f };
+    static readonly string[] SensNames = { "慢", "标准", "快", "很快" };
+    string sensLabel { get { return SensNames[Mathf.Clamp(sensStep, 0, 3)]; } }
+
+    void ApplySensitivity()
+    {
+        if (player != null) player.sensitivity = SensValues[Mathf.Clamp(sensStep, 0, 3)];
+    }
+
+    void CycleSensitivity()
+    {
+        sensStep = (sensStep + 1) % SensValues.Length;
+        PlayerPrefs.SetInt("cove_sens", sensStep);
+        PlayerPrefs.Save();
+        ApplySensitivity();
     }
 
     void CreateCamera()
@@ -160,6 +184,7 @@ public class GameBoot : MonoBehaviour
         float lookZ = World.Pois.Count > 0 ? World.Pois[0].pos.z - sp.z : 1f;
         rig.yaw = Mathf.Atan2(lookX, lookZ) * Mathf.Rad2Deg;
         player = rig;
+        ApplySensitivity();
 
         cam.transform.position = go.transform.position + Vector3.up * 1.62f;
         cam.transform.rotation = Quaternion.Euler(0f, rig.yaw, 0f);
@@ -297,16 +322,20 @@ public class GameBoot : MonoBehaviour
         joyCenter = new Vector2(160f, 560f);
         rJoy = new Rect(joyCenter.x - 105f, joyCenter.y - 105f, 210f, 210f);
 
-        rResume = new Rect(cx - 150f, 420f, 300f, 64f);
-        rRetry = new Rect(cx - 150f, 496f, 300f, 64f);
-        rLobby = new Rect(cx - 150f, 572f, 300f, 64f);
+        rResume = new Rect(cx - 150f, 330f, 300f, 62f);
+        rRetry = new Rect(cx - 150f, 400f, 300f, 62f);
+        rLobby = new Rect(cx - 150f, 470f, 300f, 62f);
+        rInvY = new Rect(cx - 150f, 546f, 146f, 54f);
+        rInvStick = new Rect(cx + 4f, 546f, 146f, 54f);
+        rSens = new Rect(cx - 150f, 610f, 300f, 50f);
         rRetry2 = new Rect(cx - 150f, 470f, 300f, 64f);
         rLobby2 = new Rect(cx - 150f, 546f, 300f, 64f);
     }
 
+    // 统一成 GUI 坐标（左上原点、y 向下），和所有 Rect 完全一致
     Vector2 ScreenToUi(Vector2 screenPos)
     {
-        return new Vector2(screenPos.x / uiScale, (Screen.height - screenPos.y) / uiScale);
+        return new Vector2(screenPos.x / uiScale, screenPos.y / uiScale);
     }
 
     /* ---------------- 输入 ---------------- */
@@ -356,6 +385,9 @@ public class GameBoot : MonoBehaviour
             if (joyId >= 0)
             {
                 Vector2 d = (joyNow - joyOrigin) / 85f;
+                d.y = -d.y;                      // 屏幕 y 向下 → 前为正
+                if (invStick) d.y = -d.y;
+                if (d.magnitude < 0.16f) d = Vector2.zero;   // 死区，避免手抖乱走
                 mv = Vector2.ClampMagnitude(d, 1f);
             }
             player.moveInput = mv;
@@ -411,7 +443,8 @@ public class GameBoot : MonoBehaviour
         if (rReload.Contains(p)) { if (player != null) player.Reload(); return; }
         if (rCrouch.Contains(p)) { crouchHeld = !crouchHeld; return; }
 
-        if (p.x < uiW * 0.42f && p.y > 330f)
+        bool inStick = (p - joyCenter).magnitude < 215f || (p.x < uiW * 0.40f && p.y > 470f);
+        if (inStick)
         {
             if (joyId < 0) { joyId = id; joyOrigin = p; joyNow = p; }
             return;
@@ -426,7 +459,7 @@ public class GameBoot : MonoBehaviour
         {
             Vector2 d = p - lookPrev;
             lookPrev = p;
-            if (player != null) player.AddLook(d.x, d.y);
+            if (player != null) player.AddLook(d.x, invY ? -d.y : d.y);
         }
     }
 
@@ -455,7 +488,7 @@ public class GameBoot : MonoBehaviour
 
         if (lookId < 0 && Input.GetMouseButton(1))
         {
-            player.AddLook(Input.GetAxisRaw("Mouse X") * 6f, Input.GetAxisRaw("Mouse Y") * 6f);
+            player.AddLook(Input.GetAxisRaw("Mouse X") * 6f, -(Input.GetAxisRaw("Mouse Y") * 6f));
         }
         if (Input.GetMouseButton(0) && fireId < 0 && !rFire.Contains(ScreenToUi(Input.mousePosition)))
         {
@@ -508,6 +541,9 @@ public class GameBoot : MonoBehaviour
         if (rResume.Contains(p)) ResumeGame();
         else if (rRetry.Contains(p)) StartGame(mapId);
         else if (rLobby.Contains(p)) BackToLobby();
+        else if (rInvY.Contains(p)) { invY = !invY; PlayerPrefs.SetInt("cove_invy", invY ? 1 : 0); PlayerPrefs.Save(); }
+        else if (rInvStick.Contains(p)) { invStick = !invStick; PlayerPrefs.SetInt("cove_invstick", invStick ? 1 : 0); PlayerPrefs.Save(); }
+        else if (rSens.Contains(p)) CycleSensitivity();
     }
 
     void TapDead(Vector2 p)
@@ -722,6 +758,12 @@ public class GameBoot : MonoBehaviour
             knob = joyOrigin + d;
         }
         Disc(new Rect(knob.x - 34f, knob.y - 34f, 68f, 68f), new Color(0.45f, 0.95f, 0.68f, 0.75f));
+        if (joyId < 0)
+        {
+            var jl = new GUIStyle(sSmall);
+            jl.normal.textColor = new Color(1f, 1f, 1f, 0.55f);
+            GUI.Label(new Rect(joyCenter.x - 60f, joyCenter.y - 12f, 120f, 24f), "移动", jl);
+        }
 
         // 开火
         Disc(rFire, new Color(0.85f, 0.28f, 0.24f, fireHeld ? 0.85f : 0.55f));
@@ -823,6 +865,15 @@ public class GameBoot : MonoBehaviour
 
         Fill(rLobby, new Color(1f, 1f, 1f, 0.10f));
         GUI.Label(rLobby, "返回大厅", b2);
+
+        var bs = new GUIStyle(sBtn); bs.fontSize = sBtn.fontSize - 6;
+        Fill(rInvY, invY ? new Color(0.85f, 0.55f, 0.25f, 0.85f) : new Color(1f, 1f, 1f, 0.10f));
+        bs.normal.textColor = Color.white;
+        GUI.Label(rInvY, invY ? "视角反向：开" : "视角反向：关", bs);
+        Fill(rInvStick, invStick ? new Color(0.85f, 0.55f, 0.25f, 0.85f) : new Color(1f, 1f, 1f, 0.10f));
+        GUI.Label(rInvStick, invStick ? "摇杆反向：开" : "摇杆反向：关", bs);
+        Fill(rSens, new Color(1f, 1f, 1f, 0.10f));
+        GUI.Label(rSens, "灵敏度：" + sensLabel, bs);
     }
 
     void DrawDead()

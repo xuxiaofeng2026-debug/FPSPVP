@@ -58,7 +58,8 @@ public class PlayerRig : MonoBehaviour
     {
         if (!alive) return;
         yaw += dx * sensitivity;
-        pitch -= dy * sensitivity;
+        // dy 为屏幕向下为正（与 GUI 坐标一致）：向下拖 = 低头
+        pitch += dy * sensitivity;
         pitch = Mathf.Clamp(pitch, -85f, 85f);
     }
 

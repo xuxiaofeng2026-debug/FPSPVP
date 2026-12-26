@@ -200,6 +200,7 @@ public static class World
         for (int i = 0; i < defs.Length; i++) BuildPoi(root, spec, pal, defs[i], i);
 
         Scatter(root, spec);
+        Dress(root, spec);
         Spawns = MakeSpawns(defs);
 
         StaticBatchingUtility.Combine(root.gameObject);
@@ -682,6 +683,66 @@ public static class World
             if (i % 3 == 0) Bld.Sandbag(root, G(x, z), 6f + (float)rnd.NextDouble() * 5f, (float)rnd.NextDouble() * 180f, new Color(0.54f, 0.49f, 0.37f));
             else if (i % 3 == 1) Bld.Crate(root, G(x, z), 1.1f, spec.mats[5], (float)rnd.NextDouble() * 90f);
             else Bld.Car(root, G(x, z), (float)rnd.NextDouble() * 180f, new Color(0.44f, 0.46f, 0.42f));
+        }
+    }
+
+    // 海岸线礁石 + 漂木、农田垄沟、田地干草堆：让地面不再"光板"
+    static void Dress(Transform root, MapSpec spec)
+    {
+        var rnd = new System.Random(spec.seed * 97 + 5);
+        var ridgeMat = Tex.M(Tex.Kind.Dirt, new Color(0.40f, 0.33f, 0.23f), 1f, 0.1f, 0f);
+
+        // 1. 海岸礁石（沿岛边 0.4~2.5 m 高度带）
+        int shore = 0, guard = 0;
+        while (shore < 220 && guard < 9000)
+        {
+            guard++;
+            float a = (float)rnd.NextDouble() * Mathf.PI * 2f;
+            float r = Mathf.Lerp(Half * 0.62f, Half * 0.99f, (float)rnd.NextDouble());
+            float x = Mathf.Cos(a) * r, z = Mathf.Sin(a) * r;
+            float h = Terr.HeightAt(x, z);
+            if (h < 0.4f || h > 3.2f) continue;
+            Bld.Rock(root, new Vector3(x, h - 0.3f, z), 0.9f + (float)rnd.NextDouble() * 2.2f, spec.rock);
+            shore++;
+        }
+
+        // 2. 海滩漂木/杂物
+        for (int i = 0; i < 90; i++)
+        {
+            float a = (float)rnd.NextDouble() * Mathf.PI * 2f;
+            float r = Mathf.Lerp(Half * 0.66f, Half * 0.97f, (float)rnd.NextDouble());
+            float x = Mathf.Cos(a) * r, z = Mathf.Sin(a) * r;
+            float h = Terr.HeightAt(x, z);
+            if (h < 1.0f || h > 2.6f) continue;
+            Bld.Crate(root, new Vector3(x, h, z), 0.45f + (float)rnd.NextDouble() * 0.5f, spec.mats[5], (float)rnd.NextDouble() * 90f);
+        }
+
+        // 3. 定居点周围：田垄 + 干草堆 + 篱笆
+        for (int i = 0; i < Pois.Count; i++)
+        {
+            var p = Pois[i];
+            if (p.r < 40f) continue;
+            float bx = p.pos.x + p.r + 24f;
+            float bz = p.pos.z - p.r * 0.6f;
+            if (Mathf.Abs(bx) > Half - 30f || Mathf.Abs(bz) > Half - 30f) continue;
+
+            // 垄沟：12 条 40 m 长的矮条，间隔 4 m
+            for (int k = 0; k < 12; k++)
+            {
+                float z = bz + k * 4.2f;
+                var g = G(bx, z);
+                if (g.y < 2.2f) continue;
+                Kit.Cube(root, g + Vector3.up * 0.18f, new Vector3(40f, 0.35f, 1.6f), ridgeMat, "Ridge", false);
+            }
+            // 干草堆：圆桶横躺感，用矮圆柱
+            for (int k = 0; k < 6; k++)
+            {
+                float x = bx - 18f + (float)rnd.NextDouble() * 36f;
+                float z = bz - 6f + (float)rnd.NextDouble() * 60f;
+                var g = G(x, z);
+                if (g.y < 2.2f) continue;
+                Bld.Tank(root, g, 1.25f, 1.1f, new Color(0.72f, 0.62f, 0.30f));
+            }
         }
     }
 
