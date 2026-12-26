@@ -126,6 +126,7 @@ public class GameBoot : MonoBehaviour
     public void StartGame(string id)
     {
         mapId = id;
+        Tex.Warm();                     // 预生成写实贴图（首次进入约 1~2 秒）
         var spec = World.Get(id);
 
         if (worldRoot != null) Destroy(worldRoot.gameObject);

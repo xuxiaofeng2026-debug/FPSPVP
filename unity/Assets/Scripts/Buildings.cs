@@ -9,13 +9,13 @@ public class Pal
     public static Pal Make(Color[] c)
     {
         var p = new Pal();
-        p.wall = Kit.Solid(c[0]);
-        p.wall2 = Kit.Solid(c[1]);
-        p.floorM = Kit.Solid(c[2]);
-        p.trim = Kit.Solid(c[3]);
-        p.metal = Kit.Solid(c[4]);
-        p.wood = Kit.Solid(c[5]);
-        p.glass = Kit.Solid(new Color(c[4].r * 0.5f, c[4].g * 0.75f, c[4].b * 0.9f, 0.55f));
+        p.wall = Tex.M(Tex.Kind.Plaster, c[0] * 1.12f, 0.34f, 0.14f, 0f);
+        p.wall2 = Tex.M(Tex.Kind.Brick, c[1] * 1.15f, 0.55f, 0.12f, 0f);
+        p.floorM = Tex.M(Tex.Kind.Concrete, c[2] * 1.2f, 0.28f, 0.1f, 0f);
+        p.trim = Tex.M(Tex.Kind.Concrete, c[3] * 1.25f, 0.5f, 0.16f, 0f);
+        p.metal = Tex.M(Tex.Kind.Metal, c[4] * 1.2f, 0.35f, 0.42f, 0.7f);
+        p.wood = Tex.M(Tex.Kind.Wood, c[5] * 1.15f, 0.55f, 0.12f, 0f);
+        p.glass = Tex.M(Tex.Kind.Glass, new Color(0.30f, 0.42f, 0.48f), 0.7f, 0.88f, 0.15f);
         return p;
     }
 }
@@ -296,10 +296,10 @@ public static class Bld
         t.SetParent(parent, false);
         t.position = pos;
         t.rotation = Quaternion.Euler(0f, yaw, 0f);
-        var m = Kit.SolidC(c);
+        var m = Tex.M(Tex.Kind.Container, c * 1.15f, 0.16f, 0.3f, 0.55f);
         Box(t, 0f, 1.35f, 0f, 12f, 2.7f, 2.6f, m, "cont");
-        Box(t, 0f, 2.72f, 0f, 12.1f, 0.14f, 2.7f, Kit.SolidC(c * 0.8f), "contTop");
-        if (stack) Box(t, 0f, 4.1f, 0f, 11.8f, 2.7f, 2.5f, Kit.SolidC(c * 0.92f), "cont2");
+        Box(t, 0f, 2.72f, 0f, 12.1f, 0.14f, 2.7f, Tex.M(Tex.Kind.Rust, c * 0.9f, 0.4f, 0.2f, 0.4f), "contTop");
+        if (stack) Box(t, 0f, 4.1f, 0f, 11.8f, 2.7f, 2.5f, Tex.M(Tex.Kind.Container, c * 1.02f, 0.16f, 0.3f, 0.55f), "cont2");
         t.gameObject.isStatic = true;
     }
 
@@ -309,11 +309,11 @@ public static class Bld
         t.SetParent(parent, false);
         t.position = pos;
         t.rotation = Quaternion.Euler(0f, yaw, 0f);
-        var body = Kit.SolidC(c);
-        var dark = Kit.SolidC(new Color(0.13f, 0.14f, 0.15f));
+        var body = Tex.M(Tex.Kind.Metal, c, 0.55f, 0.6f, 0.55f);
+        var dark = Tex.M(Tex.Kind.Metal, new Color(0.10f, 0.10f, 0.11f), 0.8f, 0.3f, 0.2f);
         Box(t, 0f, 0.72f, 0f, 4.4f, 0.85f, 1.9f, body, "body");
         Box(t, -0.15f, 1.45f, 0f, 2.1f, 0.7f, 1.7f, body, "cabin");
-        Box(t, 0f, 1.85f, 0f, 1.9f, 0.12f, 1.6f, Kit.SolidC(new Color(0.32f, 0.42f, 0.5f)), "glass");
+        Box(t, 0f, 1.85f, 0f, 1.9f, 0.12f, 1.6f, Tex.M(Tex.Kind.Glass, new Color(0.28f, 0.38f, 0.44f), 0.7f, 0.9f, 0.1f), "glass");
         for (int i = 0; i < 4; i++)
         {
             float sx = (i < 2) ? 1.45f : -1.45f;
@@ -335,8 +335,8 @@ public static class Bld
         var t = new GameObject("Tree").transform;
         t.SetParent(parent, false);
         t.position = pos;
-        var trunkM = Kit.SolidC(new Color(0.31f, 0.24f, 0.17f));
-        var leafM = Kit.SolidC(leaf);
+        var trunkM = Tex.M(Tex.Kind.Bark, new Color(0.62f, 0.55f, 0.46f), 1.1f, 0.12f, 0f);
+        var leafM = Tex.M(Tex.Kind.Grass, leaf * 1.15f, 0.22f, 0.06f, 0f);
 
         var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         trunk.transform.SetParent(t, false);
@@ -381,7 +381,7 @@ public static class Bld
         go.transform.position = pos + Vector3.up * (s * 0.32f);
         go.transform.rotation = Quaternion.Euler(Random.Range(0f, 40f), Random.Range(0f, 360f), Random.Range(0f, 40f));
         go.transform.localScale = new Vector3(s, s * 0.62f, s * 0.9f);
-        var mr = go.GetComponent<Renderer>(); if (mr != null) mr.sharedMaterial = Kit.SolidC(c);
+        var mr = go.GetComponent<Renderer>(); if (mr != null) mr.sharedMaterial = Tex.M(Tex.Kind.Rock, c * 1.2f, 0.16f, 0.12f, 0f);
         go.isStatic = true;
     }
 
@@ -435,7 +435,7 @@ public static class Bld
         go.transform.position = pos + Vector3.up * (h * 0.5f);
         go.transform.localScale = new Vector3(r * 2f, h * 0.5f, r * 2f);
         var col = go.GetComponent<Collider>(); if (col != null) Object.Destroy(col);
-        var mr = go.GetComponent<Renderer>(); if (mr != null) mr.sharedMaterial = Kit.SolidC(c);
+        var mr = go.GetComponent<Renderer>(); if (mr != null) mr.sharedMaterial = Tex.M(Tex.Kind.Rock, c * 1.2f, 0.16f, 0.12f, 0f);
         go.isStatic = true;
     }
 

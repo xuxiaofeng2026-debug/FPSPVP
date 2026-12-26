@@ -189,12 +189,11 @@ public static class World
         }
         Terr.FlattenRoads(new List<Vector3[]>(roads), 15f);
 
-        var groundTex = Kit.Grid(spec.ground, spec.groundLine, new Color(0.5f, 0.48f, 0.42f), 128, 32);
-        var groundMat = Kit.Textured(groundTex, spec.ground * 1.25f, 1f);
+        var groundMat = Terr.GroundMaterial(spec.style);
         Terr.BuildChunks(root, groundMat);
         Terr.BuildWater(root, spec.water);
 
-        var roadMat = Kit.Textured(Kit.Grid(spec.road, spec.road * 1.7f, new Color(0.32f, 0.32f, 0.32f), 64, 32), spec.road * 1.5f, 1f);
+        var roadMat = Tex.M(Tex.Kind.Asphalt, spec.road * 2.2f, 0.22f, 0.1f, 0f);
         for (int i = 0; i < roads.Length; i++) Road(root, roads[i], 15f, roadMat);
 
         var pal = Pal.Make(spec.mats);
@@ -214,46 +213,74 @@ public static class World
         RenderSettings.fogColor = spec.fog;
         RenderSettings.fogStartDistance = 180f;
         RenderSettings.fogEndDistance = 620f;
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = spec.style == 0 ? new Color(0.56f, 0.60f, 0.58f) : new Color(0.66f, 0.62f, 0.55f);
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        if (spec.style == 0)
+        {
+            RenderSettings.ambientSkyColor = new Color(0.58f, 0.66f, 0.74f);
+            RenderSettings.ambientEquatorColor = new Color(0.44f, 0.47f, 0.44f);
+            RenderSettings.ambientGroundColor = new Color(0.22f, 0.22f, 0.18f);
+        }
+        else
+        {
+            RenderSettings.ambientSkyColor = new Color(0.74f, 0.72f, 0.64f);
+            RenderSettings.ambientEquatorColor = new Color(0.58f, 0.52f, 0.42f);
+            RenderSettings.ambientGroundColor = new Color(0.34f, 0.29f, 0.22f);
+        }
+        RenderSettings.ambientIntensity = 1.05f;
+
+        // 程序化天空盒 + 太阳
+        Sky.Setup(spec);
 
         var lgo = new GameObject("Sun");
         var sun = lgo.AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.intensity = 1.15f;
-        sun.color = spec.style == 0 ? new Color(1f, 0.98f, 0.92f) : new Color(1f, 0.93f, 0.78f);
+        sun.intensity = 1.35f;
+        sun.color = spec.style == 0 ? new Color(1f, 0.97f, 0.90f) : new Color(1f, 0.92f, 0.76f);
         sun.shadows = LightShadows.None;
-        lgo.transform.rotation = Quaternion.Euler(52f, -36f, 0f);
+        lgo.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
     }
 
     // ---------------- 道路 ----------------
+    // 道路：每 20 米重采样，贴合地形；中间加虚线
     static void Road(Transform parent, Vector3[] pts, float width, Material mat)
     {
-        int n = pts.Length;
-        if (n < 2) return;
+        var line = new List<Vector3>();
+        for (int i = 0; i < pts.Length - 1; i++)
+        {
+            Vector3 p0 = pts[i], p1 = pts[i + 1];
+            float len = Vector3.Distance(p0, p1);
+            int steps = Mathf.Max(2, Mathf.CeilToInt(len / 20f));
+            for (int k = 0; k < steps; k++) line.Add(Vector3.Lerp(p0, p1, (float)k / steps));
+        }
+        line.Add(pts[pts.Length - 1]);
+        if (line.Count < 2) return;
+
+        int n = line.Count;
         var verts = new Vector3[n * 2];
         var uvs = new Vector2[n * 2];
         var tris = new int[(n - 1) * 6];
         float hw = width * 0.5f;
+        float dist = 0f;
 
         for (int i = 0; i < n; i++)
         {
-            Vector3 prev = pts[Mathf.Max(0, i - 1)];
-            Vector3 next = pts[Mathf.Min(n - 1, i + 1)];
+            Vector3 prev = line[Mathf.Max(0, i - 1)];
+            Vector3 next = line[Mathf.Min(n - 1, i + 1)];
             Vector3 dir = next - prev;
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.001f) dir = Vector3.forward;
             dir.Normalize();
             Vector3 right = new Vector3(dir.z, 0f, -dir.x);
+            if (i > 0) dist += Vector3.Distance(line[i - 1], line[i]);
 
-            Vector3 a = pts[i] - right * hw;
-            Vector3 b = pts[i] + right * hw;
-            a.y = Terr.HeightAt(a.x, a.z) + 0.09f;
-            b.y = Terr.HeightAt(b.x, b.z) + 0.09f;
+            Vector3 a = line[i] - right * hw;
+            Vector3 b = line[i] + right * hw;
+            a.y = Terr.HeightAt(a.x, a.z) + 0.10f;
+            b.y = Terr.HeightAt(b.x, b.z) + 0.10f;
             verts[i * 2] = a;
             verts[i * 2 + 1] = b;
-            uvs[i * 2] = new Vector2(0f, i * 0.1f);
-            uvs[i * 2 + 1] = new Vector2(1f, i * 0.1f);
+            uvs[i * 2] = new Vector2(0f, dist * 0.1f);
+            uvs[i * 2 + 1] = new Vector2(1f, dist * 0.1f);
         }
 
         int t = 0;
@@ -271,16 +298,62 @@ public static class World
         mesh.triangles = tris;
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
-
-        var go = new GameObject("road");
+        var go = new GameObject("Road");
         go.transform.SetParent(parent, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var mr = go.AddComponent<MeshRenderer>();
         mr.sharedMaterial = mat;
         go.isStatic = true;
+
+        RoadMarks(parent, line, hw);
     }
 
-    // ---------------- 据点 ----------------
+    // 道路中心虚线
+    static void RoadMarks(Transform parent, List<Vector3> line, float hw)
+    {
+        var v = new List<Vector3>();
+        var tri = new List<int>();
+        float acc = 0f;
+        for (int i = 0; i < line.Count - 1; i++)
+        {
+            Vector3 p0 = line[i], p1 = line[i + 1];
+            float seg = Vector3.Distance(p0, p1);
+            if (seg < 0.01f) continue;
+            Vector3 dir = (p1 - p0) / seg;
+            dir.y = 0f;
+            dir.Normalize();
+            Vector3 right = new Vector3(dir.z, 0f, -dir.x) * 0.14f;
+            bool dash = Mathf.Repeat(acc, 9f) < 3.2f;
+            if (dash)
+            {
+                Vector3 a0 = p0 - right, a1 = p0 + right;
+                Vector3 b0 = p1 - right, b1 = p1 + right;
+                a0.y = Terr.HeightAt(a0.x, a0.z) + 0.14f;
+                a1.y = Terr.HeightAt(a1.x, a1.z) + 0.14f;
+                b0.y = Terr.HeightAt(b0.x, b0.z) + 0.14f;
+                b1.y = Terr.HeightAt(b1.x, b1.z) + 0.14f;
+                int k = v.Count;
+                v.Add(a0); v.Add(a1); v.Add(b0); v.Add(b1);
+                tri.Add(k); tri.Add(k + 2); tri.Add(k + 1);
+                tri.Add(k + 1); tri.Add(k + 2); tri.Add(k + 3);
+            }
+            acc += seg;
+        }
+        if (v.Count == 0) return;
+        var mesh = new Mesh();
+        mesh.name = "roadMarks";
+        mesh.SetVertices(v);
+        mesh.SetTriangles(tri, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        var go = new GameObject("RoadMarks");
+        go.transform.SetParent(parent, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = Kit.SolidC(new Color(0.80f, 0.78f, 0.70f));
+        go.isStatic = true;
+    }
+
     static void BuildPoi(Transform root, MapSpec spec, Pal pal, Def d, int idx)
     {
         Vector3 c = G(d.x, d.z);

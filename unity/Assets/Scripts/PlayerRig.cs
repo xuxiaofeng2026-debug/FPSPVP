@@ -133,14 +133,16 @@ public class PlayerRig : MonoBehaviour
         dir += t.right * Random.Range(-spread, spread) + t.up * Random.Range(-spread, spread);
         dir.Normalize();
 
-        Vector3 from = t.position + t.forward * 0.35f;
+        Vector3 from = muzzle != null ? muzzle.position : t.position + t.forward * 0.35f;
+        vmKick = Mathf.Min(vmKick + 0.032f, 0.085f);
+        OnFireFx();
         RaycastHit hit;
         if (Physics.Raycast(from, dir, out hit, range))
         {
             var e = hit.collider.GetComponentInParent<Enemy>();
             if (e != null)
             {
-                float headY = e.transform.position.y + 1.45f;
+                float headY = e.transform.position.y + 1.55f;
                 float dmg = hit.point.y >= headY ? damage * 2f : damage;
                 e.TakeDamage(dmg);
                 hits++;
@@ -186,6 +188,7 @@ public class PlayerRig : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
+        AnimVM(dt);
 
         // 换弹完成
         if (reloadAt > 0f && Time.time >= reloadAt)
@@ -233,6 +236,159 @@ public class PlayerRig : MonoBehaviour
         if (transform.position.y < -4f)
         {
             if (GameBoot.I != null) GameBoot.I.RespawnPlayer();
+        }
+    }
+
+    /* ---------------- 第一人称武器模型（枪 + 双手 + 前臂） ---------------- */
+    Transform vmRoot;
+    Transform muzzle;
+    Transform magTrans;
+    GameObject _flash;
+    bool vmBuilt;
+    float vmKick;
+    float lastYaw, lastPitch;
+
+    public Transform Muzzle { get { return muzzle; } }
+
+    void BuildVM()
+    {
+        if (vmBuilt || cam == null) return;
+        vmBuilt = true;
+
+        var g = new GameObject("ViewModel");
+        vmRoot = g.transform;
+        vmRoot.SetParent(cam.transform, false);
+        vmRoot.localPosition = new Vector3(0.19f, -0.185f, 0.30f);
+        vmRoot.localRotation = Quaternion.Euler(0f, -2.5f, 0f);
+
+        var metal = Tex.M(Tex.Kind.Metal, new Color(0.20f, 0.21f, 0.22f));
+        var poly = Tex.M(Tex.Kind.Cloth, new Color(0.13f, 0.14f, 0.14f));
+        var poly2 = Tex.M(Tex.Kind.Camo, new Color(0.9f, 0.9f, 0.9f));
+        var skin = Tex.M(Tex.Kind.Skin, Color.white);
+        var glass = Tex.M(Tex.Kind.Glass, new Color(0.20f, 0.40f, 0.48f));
+
+        Part(vmRoot, new Vector3(0f, 0f, 0.10f), new Vector3(0.052f, 0.086f, 0.30f), metal, "receiver");
+        Part(vmRoot, new Vector3(0f, 0.004f, 0.36f), new Vector3(0.048f, 0.062f, 0.26f), poly, "handguard");
+        Part(vmRoot, new Vector3(0f, 0.008f, 0.52f), new Vector3(0.024f, 0.024f, 0.09f), metal, "gasblock");
+        Cyl(vmRoot, new Vector3(0f, 0.008f, 0.63f), 0.011f, 0.16f, metal, "barrel");
+        Cyl(vmRoot, new Vector3(0f, 0.008f, 0.735f), 0.019f, 0.07f, metal, "brake");
+
+        var mag = Part(vmRoot, new Vector3(0f, -0.105f, 0.10f), new Vector3(0.038f, 0.17f, 0.075f), poly2, "mag");
+        mag.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+        magTrans = mag.transform;
+
+        var grip = Part(vmRoot, new Vector3(0f, -0.095f, -0.02f), new Vector3(0.036f, 0.12f, 0.05f), poly, "grip");
+        grip.transform.localRotation = Quaternion.Euler(-16f, 0f, 0f);
+        Part(vmRoot, new Vector3(0f, -0.004f, -0.16f), new Vector3(0.042f, 0.075f, 0.22f), poly, "stock");
+        Part(vmRoot, new Vector3(0f, -0.045f, -0.26f), new Vector3(0.05f, 0.03f, 0.04f), metal, "buttpad");
+        Cyl(vmRoot, new Vector3(0f, 0.072f, 0.10f), 0.030f, 0.13f, metal, "optic");
+        Cyl(vmRoot, new Vector3(0f, 0.072f, 0.168f), 0.030f, 0.012f, glass, "lens");
+        Part(vmRoot, new Vector3(0f, 0.055f, 0.44f), new Vector3(0.012f, 0.05f, 0.012f), metal, "fsight");
+        Part(vmRoot, new Vector3(0f, 0.048f, -0.02f), new Vector3(0.016f, 0.028f, 0.03f), metal, "rail");
+
+        var rh = Part(vmRoot, new Vector3(0.005f, -0.055f, -0.03f), new Vector3(0.075f, 0.055f, 0.10f), skin, "rhand");
+        rh.transform.localRotation = Quaternion.Euler(-12f, 8f, 0f);
+        var ra = Part(vmRoot, new Vector3(0.02f, -0.13f, -0.10f), new Vector3(0.085f, 0.085f, 0.24f), poly2, "rarm");
+        ra.transform.localRotation = Quaternion.Euler(-28f, 6f, 0f);
+        var lh = Part(vmRoot, new Vector3(-0.012f, -0.035f, 0.34f), new Vector3(0.085f, 0.06f, 0.12f), skin, "lhand");
+        lh.transform.localRotation = Quaternion.Euler(6f, -14f, 10f);
+        var la = Part(vmRoot, new Vector3(-0.09f, -0.095f, 0.24f), new Vector3(0.09f, 0.09f, 0.26f), poly2, "larm");
+        la.transform.localRotation = Quaternion.Euler(8f, 32f, -6f);
+
+        var mz = new GameObject("muzzle").transform;
+        mz.SetParent(vmRoot, false);
+        mz.localPosition = new Vector3(0f, 0.008f, 0.78f);
+        muzzle = mz;
+
+        var flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        flash.name = "flash";
+        flash.transform.SetParent(mz, false);
+        flash.transform.localScale = new Vector3(0.07f, 0.07f, 0.17f);
+        var fc = flash.GetComponent<Collider>(); if (fc != null) Object.Destroy(fc);
+        var fr = flash.GetComponent<Renderer>();
+        var em = new Material(Kit.Lit);
+        em.color = new Color(1f, 0.86f, 0.5f);
+        if (em.HasProperty("_EmissionColor")) { em.EnableKeyword("_EMISSION"); em.SetColor("_EmissionColor", new Color(3.2f, 2.4f, 1f)); }
+        if (fr != null) { fr.sharedMaterial = em; fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+        flash.SetActive(false);
+        _flash = flash;
+    }
+
+    static GameObject Part(Transform parent, Vector3 pos, Vector3 size, Material m, string n)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = n;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localScale = size;
+        var c = go.GetComponent<Collider>(); if (c != null) Object.Destroy(c);
+        var r = go.GetComponent<Renderer>(); if (r != null) { r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
+        return go;
+    }
+
+    static GameObject Cyl(Transform parent, Vector3 pos, float radius, float len, Material m, string n)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        go.name = n;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = pos;
+        go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        go.transform.localScale = new Vector3(radius * 2f, len * 0.5f, radius * 2f);
+        var c = go.GetComponent<Collider>(); if (c != null) Object.Destroy(c);
+        var rd = go.GetComponent<Renderer>(); if (rd != null) { rd.sharedMaterial = m; rd.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+        return go;
+    }
+
+    public void OnFireFx()
+    {
+        if (_flash == null) return;
+        _flash.SetActive(true);
+        _flash.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+        CancelInvoke("HideFlash");
+        Invoke("HideFlash", 0.045f);
+    }
+
+    void HideFlash() { if (_flash != null) _flash.SetActive(false); }
+
+    void AnimVM(float dt)
+    {
+        if (!vmBuilt) { BuildVM(); if (vmBuilt) { lastYaw = yaw; lastPitch = pitch; } return; }
+        if (vmRoot == null) return;
+
+        vmKick = Mathf.Lerp(vmKick, 0f, dt * 9f);
+
+        float bob = Mathf.Sin(Time.time * 9.5f) * 0.006f;
+        float bob2 = Mathf.Cos(Time.time * 19f) * 0.004f;
+        float spd = moveInput.sqrMagnitude > 0.01f ? (sprint ? 1.6f : 1f) : 0.22f;
+        if (crouch) spd *= 0.6f;
+
+        float dy = Mathf.DeltaAngle(lastYaw, yaw);
+        float dp = pitch - lastPitch;
+        lastYaw = yaw; lastPitch = pitch;
+
+        Vector3 basePos = new Vector3(0.19f, -0.185f, 0.30f);
+        basePos.y += bob * spd;
+        basePos.x += bob2 * spd;
+        basePos.z -= vmKick;
+        basePos.y += vmKick * 0.25f;
+        vmRoot.localPosition = Vector3.Lerp(vmRoot.localPosition, basePos, dt * 16f);
+
+        Quaternion baseRot = Quaternion.Euler(0f, -2.5f, 0f);
+        var sway = Quaternion.Euler(dp * 1.6f, -dy * 1.1f, dy * 0.8f);
+        var kick = Quaternion.Euler(-vmKick * 220f, 0f, 0f);
+        float reload = 0f;
+        if (Reloading)
+        {
+            float t = 1f - Mathf.Clamp01(ReloadLeft / 1.85f);
+            reload = Mathf.Sin(t * Mathf.PI);
+        }
+        var rl = Quaternion.Euler(reload * 32f, reload * 12f, reload * 18f);
+        vmRoot.localRotation = Quaternion.Slerp(vmRoot.localRotation, baseRot * sway * kick * rl, dt * 14f);
+
+        if (magTrans != null)
+        {
+            float drop = Reloading ? reload * 0.16f : 0f;
+            magTrans.localPosition = new Vector3(0f, -0.105f - drop, 0.10f);
         }
     }
 }

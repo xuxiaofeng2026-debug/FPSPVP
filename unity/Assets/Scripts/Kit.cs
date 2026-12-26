@@ -44,6 +44,46 @@ public static class Kit
         }
     }
 
+
+    static Shader _wuv, _terr, _water;
+
+    // 通过 Resources 里的材质模板拿到自定义着色器，保证打包时被包含
+    static Shader LoadShader(string res, string name)
+    {
+        var m = Resources.Load<Material>(res);
+        if (m != null && m.shader != null && m.shader.name != "Standard") return m.shader;
+        var s = Shader.Find(name);
+        if (s != null) return s;
+        return null;
+    }
+
+    public static Shader WorldUVShader
+    {
+        get
+        {
+            if (_wuv == null) _wuv = LoadShader("WorldUV", "COVE/WorldUV");
+            return _wuv;
+        }
+    }
+
+    public static Shader TerrainShader
+    {
+        get
+        {
+            if (_terr == null) _terr = LoadShader("Terrain4", "COVE/Terrain4");
+            return _terr;
+        }
+    }
+
+    public static Shader WaterShader
+    {
+        get
+        {
+            if (_water == null) _water = LoadShader("Water", "COVE/Water");
+            return _water;
+        }
+    }
+
     public static Material Solid(Color c)
     {
         var m = new Material(Lit);

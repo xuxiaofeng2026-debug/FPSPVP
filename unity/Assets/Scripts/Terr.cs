@@ -192,6 +192,23 @@ public static class Terr
     }
 
     // ---------- 分块网格 ----------
+    // 地形材质：四层混合（草/土/岩/沙）
+    public static Material GroundMaterial(int style)
+    {
+        Material m;
+        var sh = Kit.TerrainShader;
+        if (sh != null) m = new Material(sh);
+        else m = new Material(Kit.Lit);
+        if (m.HasProperty("_Tex0")) m.SetTexture("_Tex0", Tex.M(Tex.Kind.Grass, Color.white).mainTexture);
+        if (m.HasProperty("_Tex1")) m.SetTexture("_Tex1", Tex.M(Tex.Kind.Dirt, Color.white).mainTexture);
+        if (m.HasProperty("_Tex2")) m.SetTexture("_Tex2", Tex.M(Tex.Kind.Rock, Color.white).mainTexture);
+        if (m.HasProperty("_Tex3")) m.SetTexture("_Tex3", Tex.M(Tex.Kind.Sand, Color.white).mainTexture);
+        if (m.HasProperty("_Scale")) m.SetFloat("_Scale", 0.07f);
+        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.06f);
+        m.enableInstancing = false;
+        return m;
+    }
+
     public static Transform BuildChunks(Transform parent, Material mat)
     {
         var root = new GameObject("terrain").transform;
@@ -205,6 +222,7 @@ public static class Terr
                 int vn = cpc + 1;
                 var verts = new Vector3[vn * vn];
                 var uvs = new Vector2[vn * vn];
+                var cols = new Color[vn * vn];
                 var tris = new int[cpc * cpc * 6];
                 float uvScale = 1f / 40f;
                 int i0 = cx * cpc, j0 = cz * cpc;
@@ -215,8 +233,25 @@ public static class Terr
                     {
                         float x = -Half + (i0 + i) * CellSize;
                         float z = -Half + (j0 + j) * CellSize;
-                        verts[j * vn + i] = new Vector3(x, H[i0 + i, j0 + j], z);
+                        int gi = i0 + i, gj = j0 + j;
+                        float h = H[gi, gj];
+                        verts[j * vn + i] = new Vector3(x, h, z);
                         uvs[j * vn + i] = new Vector2(x * uvScale, z * uvScale);
+
+                        // 坡度与海拔决定岩/沙权重，噪声决定草/土斑块
+                        int ia = Mathf.Max(0, gi - 1), ib = Mathf.Min(N, gi + 1);
+                        int ja = Mathf.Max(0, gj - 1), jb = Mathf.Min(N, gj + 1);
+                        float dhx = (H[ib, gj] - H[ia, gj]) / Mathf.Max(1f, (ib - ia) * CellSize);
+                        float dhz = (H[gi, jb] - H[gi, ja]) / Mathf.Max(1f, (jb - ja) * CellSize);
+                        float slope = Mathf.Sqrt(dhx * dhx + dhz * dhz);
+
+                        float sand = Mathf.Clamp01((3.2f - h) / 4.2f);
+                        float rock = Mathf.Clamp01((slope - 0.55f) * 1.7f);
+                        rock = Mathf.Max(rock, Mathf.Clamp01((h - 92f) / 45f));
+                        float ns = Mathf.PerlinNoise(x * 0.0045f, z * 0.0045f);
+                        float dirt = Mathf.Clamp01((ns - 0.52f) * 2.4f) * 0.75f;
+                        float grass = Mathf.Max(0f, 1f - sand - rock - dirt);
+                        cols[j * vn + i] = new Color(grass, dirt, rock, sand);
                     }
                 }
 
@@ -238,6 +273,7 @@ public static class Terr
                 mesh.name = "terrain_" + cx + "_" + cz;
                 mesh.vertices = verts;
                 mesh.uv = uvs;
+                mesh.colors = cols;
                 mesh.triangles = tris;
                 mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
@@ -255,6 +291,20 @@ public static class Terr
         return root;
     }
 
+    public static Material WaterMaterial(Color c)
+    {
+        var sh = Kit.WaterShader;
+        if (sh == null) return Kit.SolidC(c);
+        var m = new Material(sh);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", c * 0.55f);
+        if (m.HasProperty("_Shallow")) m.SetColor("_Shallow", c * 1.35f);
+        if (m.HasProperty("_Wave")) m.SetTexture("_Wave", Tex.Grime);
+        if (m.HasProperty("_WaveScale")) m.SetFloat("_WaveScale", 0.035f);
+        if (m.HasProperty("_Alpha")) m.SetFloat("_Alpha", 0.88f);
+        m.renderQueue = 3000;
+        return m;
+    }
+
     public static Transform BuildWater(Transform parent, Color c)
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -266,7 +316,7 @@ public static class Terr
         var col = go.GetComponent<Collider>();
         if (col != null) Object.Destroy(col);
         var mr = go.GetComponent<Renderer>();
-        if (mr != null) mr.sharedMaterial = Kit.Solid(c);
+        if (mr != null) mr.sharedMaterial = WaterMaterial(c);
         go.isStatic = true;
         return go.transform;
     }
