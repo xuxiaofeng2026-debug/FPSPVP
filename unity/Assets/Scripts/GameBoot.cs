@@ -36,6 +36,10 @@ public class GameBoot : MonoBehaviour
     string toast = "";
     float toastT;
 
+    Texture2D lobbyBg;
+    string dbgTap = "";
+    string runtimeErr = "";
+
     // 加载界面
     float loadP;
     string loadText = "";
@@ -59,7 +63,7 @@ public class GameBoot : MonoBehaviour
     // UI 布局
     float uiScale = 1f;
     float uiW = 1280f;
-    Rect rCard1, rCard2, rStart, rVib, rPause, rMap, rFire, rJump, rReload, rCrouch, rJoy, rResume, rRetry, rLobby, rRetry2, rLobby2, rInvY, rInvStick, rSens;
+    Rect rCard1, rCard2, rStart, rVib, rPause, rMap, rFire, rJump, rReload, rCrouch, rJoy, rResume, rRetry, rLobby, rRetry2, rLobby2, rInvY, rInvStick, rSens, rTab1, rTab2, rTab3, rModeCard;
     Vector2 joyCenter;
 
     GUIStyle sTitle, sSub, sBig, sMid, sSmall, sBtn, sCenter, sLeft;
@@ -73,6 +77,8 @@ public class GameBoot : MonoBehaviour
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
         CreateCamera();
         UpdateLayout();
+        lobbyBg = Resources.Load<Texture2D>("lobby_bg");
+        if (lobbyBg != null) Debug.Log("[COVE] lobby_bg " + lobbyBg.width + "x" + lobbyBg.height);
         invY = PlayerPrefs.GetInt("cove_invy", 0) == 1;
         invStick = PlayerPrefs.GetInt("cove_invstick", 0) == 1;
         sensStep = PlayerPrefs.GetInt("cove_sens", 1);
@@ -419,10 +425,14 @@ public class GameBoot : MonoBehaviour
 
         float cw = Mathf.Min(340f, (uiW - 130f) * 0.5f);
         float cx = uiW * 0.5f;
-        rCard1 = new Rect(cx - cw - 16f, 250f, cw, 200f);
-        rCard2 = new Rect(cx + 16f, 250f, cw, 200f);
-        rStart = new Rect(cx - 150f, 490f, 300f, 68f);
-        rVib = new Rect(cx - 150f, 574f, 300f, 46f);
+        rCard1 = new Rect(20f, 150f, 136f, 52f);
+        rCard2 = new Rect(20f, 212f, 136f, 52f);
+        rTab1 = rCard1;
+        rTab2 = rCard2;
+        rTab3 = new Rect(20f, 274f, 136f, 52f);
+        rModeCard = new Rect(20f, 344f, 300f, 104f);
+        rStart = new Rect(cx - 180f, 612f, 360f, 86f);
+        rVib = new Rect(uiW - 208f, 632f, 184f, 48f);
 
         rFire = new Rect(uiW - 215f, 500f, 175f, 175f);
         rJump = new Rect(uiW - 410f, 520f, 104f, 104f);
@@ -453,6 +463,12 @@ public class GameBoot : MonoBehaviour
     /* ---------------- 输入 ---------------- */
 
     void Update()
+    {
+        try { Tick(); }
+        catch (System.Exception e) { runtimeErr = e.GetType().Name + " " + e.Message; }
+    }
+
+    void Tick()
     {
         UpdateLayout();
         float dt = Time.unscaledDeltaTime;
@@ -551,9 +567,7 @@ public class GameBoot : MonoBehaviour
 
     void TouchDown(int id, Vector2 p)
     {
-        if (phase == Phase.Lobby) { TapLobby(p); return; }
-        if (phase == Phase.Pause) { TapPause(p); return; }
-        if (phase == Phase.Dead) { TapDead(p); return; }
+        if (phase != Phase.Play) return;
         if (rPause.Contains(p)) { PauseGame(); return; }
         if (rMap.Contains(p)) { mapOpen = !mapOpen; mapTimer = 0f; return; }
         if (rFire.Contains(p)) { fireId = id; fireHeld = true; return; }
@@ -619,10 +633,12 @@ public class GameBoot : MonoBehaviour
 
     void TapLobby(Vector2 p)
     {
-        if (rCard1.Contains(p)) { selectedId = World.All[0].id; return; }
-        if (rCard2.Contains(p)) { selectedId = World.All[1].id; return; }
+        dbgTap = "最近点击 " + Mathf.RoundToInt(p.x) + ", " + Mathf.RoundToInt(p.y);
+        if (rTab1.Contains(p)) { selectedId = World.All[0].id; return; }
+        if (rTab2.Contains(p) && World.All.Count > 1) { selectedId = World.All[1].id; return; }
+        if (rTab3.Contains(p)) { selectedId = World.All[0].id; return; }
         if (rVib.Contains(p)) { vibrateOn = !vibrateOn; return; }
-        if (rStart.Contains(p)) StartGame(selectedId);
+        if (rStart.Contains(p) || rModeCard.Contains(p) || p.y > 600f) { StartGame(selectedId); return; }
     }
 
     void PauseGame()
@@ -745,6 +761,33 @@ public class GameBoot : MonoBehaviour
             if (phase == Phase.Pause) DrawPause();
             if (phase == Phase.Dead) DrawDead();
         }
+
+        if (runtimeErr.Length > 0)
+        {
+            var es = new GUIStyle(sSmall);
+            es.normal.textColor = new Color(1f, 0.45f, 0.4f);
+            GUI.Label(new Rect(20f, 690f, uiW - 40f, 26f), "ERR " + runtimeErr, es);
+        }
+        MenuEvent();
+    }
+
+    // 菜单点击统一走 IMGUI 事件：坐标与绘制使用同一个 GUI.matrix，不会再错位
+    void MenuEvent()
+    {
+        var e = Event.current;
+        if (e == null) return;
+        if (e.type != EventType.MouseUp) return;
+        if (e.button != 0) return;
+        Vector2 p = e.mousePosition;
+
+        if (phase == Phase.Lobby) { TapLobby(p); e.Use(); }
+        else if (phase == Phase.Pause) { TapPause(p); e.Use(); }
+        else if (phase == Phase.Dead) { TapDead(p); e.Use(); }
+        else if (phase == Phase.Play)
+        {
+            if (rPause.Contains(p)) { PauseGame(); e.Use(); }
+            else if (rMap.Contains(p)) { mapOpen = !mapOpen; mapTimer = 0f; e.Use(); }
+        }
     }
 
     static readonly string[] LoadTips =
@@ -795,34 +838,83 @@ public class GameBoot : MonoBehaviour
 
     void DrawLobby()
     {
-        Fill(new Rect(0, 0, uiW, 720f), new Color(0.04f, 0.06f, 0.05f, 1f));
-        Fill(new Rect(0, 0, uiW, 720f), new Color(0.09f, 0.35f, 0.22f, 0.12f));
+        // 背景：写实海岛黄昏图（无图时退回渐变）
+        if (lobbyBg != null) GUI.DrawTexture(new Rect(0f, 0f, uiW, 720f), lobbyBg, ScaleMode.ScaleAndCrop, false);
+        else Fill(new Rect(0f, 0f, uiW, 720f), new Color(0.05f, 0.08f, 0.07f, 1f));
+        Fill(new Rect(0f, 0f, uiW, 720f), new Color(0.02f, 0.05f, 0.04f, 0.30f));
 
-        var tCol = new Color(0.33f, 0.90f, 0.58f);
-        var tx = new GUIStyle(sTitle);
-        tx.normal.textColor = tCol;
-        GUI.Label(new Rect(0, 70f, uiW, 80f), "COVEPVP", tx);
+        // 顶部渐变 + 底部压暗
+        Fill(new Rect(0f, 0f, uiW, 74f), new Color(0f, 0f, 0f, 0.55f));
+        Fill(new Rect(0f, 596f, uiW, 124f), new Color(0f, 0f, 0f, 0.62f));
 
-        var sb = new GUIStyle(sSub);
-        sb.normal.textColor = new Color(0.75f, 0.82f, 0.78f);
-        GUI.Label(new Rect(0, 152f, uiW, 30f), "原生 Unity 版 · 8×8 公里大逃杀海岛 · 11 据点可上楼 · 触屏操作", sb);
+        // ---- 顶部：头像 / 昵称 / 等级 / 资源 ----
+        Disc(new Rect(20f, 12f, 46f, 46f), new Color(0.35f, 0.86f, 0.60f, 0.95f));
+        var av = new GUIStyle(sMid); av.normal.textColor = new Color(0.03f, 0.10f, 0.06f);
+        GUI.Label(new Rect(20f, 12f, 46f, 46f), "C", av);
 
-        DrawCard(rCard1, World.All[0].title, World.All[0].tip, selectedId == World.All[0].id);
-        DrawCard(rCard2, World.All[1].title, World.All[1].tip, selectedId == World.All[1].id);
+        var nm = new GUIStyle(sMid); nm.normal.textColor = Color.white; nm.alignment = TextAnchor.MiddleLeft;
+        GUI.Label(new Rect(74f, 10f, 260f, 26f), "COVE_新兵", nm);
+        var lv = new GUIStyle(sSmall); lv.normal.textColor = new Color(0.75f, 0.92f, 0.82f); lv.alignment = TextAnchor.MiddleLeft;
+        GUI.Label(new Rect(74f, 32f, 260f, 22f), "Lv.1 · 战绩 " + kills + " 杀", lv);
 
-        Fill(rStart, new Color(0.20f, 0.72f, 0.44f, 1f));
-        var bt = new GUIStyle(sBtn);
-        bt.normal.textColor = new Color(0.02f, 0.10f, 0.06f);
-        GUI.Label(rStart, "开始游戏", bt);
+        var res = new GUIStyle(sMid); res.normal.textColor = new Color(1f, 0.92f, 0.62f); res.alignment = TextAnchor.MiddleRight;
+        GUI.Label(new Rect(uiW - 340f, 12f, 320f, 24f), "金币 3,000     UC 120", res);
+        var res2 = new GUIStyle(sSmall); res2.normal.textColor = new Color(0.80f, 0.88f, 0.84f); res2.alignment = TextAnchor.MiddleRight;
+        GUI.Label(new Rect(uiW - 340f, 36f, 320f, 22f), "本机存档 · 无需联网", res2);
 
-        Fill(rVib, new Color(1f, 1f, 1f, 0.08f));
-        var vt = new GUIStyle(sMid);
-        vt.normal.textColor = vibrateOn ? new Color(0.55f, 0.95f, 0.70f) : new Color(0.6f, 0.62f, 0.6f);
-        GUI.Label(rVib, vibrateOn ? "震动反馈：开" : "震动反馈：关", vt);
+        // ---- 左侧模式列表 ----
+        DrawTab(rTab1, "经典模式", selectedId == World.All[0].id);
+        if (World.All.Count > 1) DrawTab(rTab2, "沙漠模式", selectedId == World.All[1].id);
+        DrawTab(rTab3, "训练场", false);
 
-        var tip = new GUIStyle(sSmall);
-        tip.normal.textColor = new Color(0.55f, 0.62f, 0.58f);
-        GUI.Label(new Rect(0, 646f, uiW, 26f), "左半屏拖动移动 · 右半屏拖动转向 · 右下开火 · 长按连发", tip);
+        // ---- 选中地图信息卡 ----
+        var spec = World.Get(selectedId);
+        Fill(rModeCard, new Color(0f, 0f, 0f, 0.42f));
+        Fill(new Rect(rModeCard.x, rModeCard.y, 4f, rModeCard.height), new Color(0.35f, 0.90f, 0.60f, 1f));
+        var mt = new GUIStyle(sMid); mt.normal.textColor = Color.white; mt.alignment = TextAnchor.UpperLeft;
+        GUI.Label(new Rect(rModeCard.x + 16f, rModeCard.y + 8f, 270f, 30f), spec != null ? spec.title : "海岛", mt);
+        var mp = new GUIStyle(sSmall); mp.normal.textColor = new Color(0.80f, 0.86f, 0.83f); mp.wordWrap = true;
+        GUI.Label(new Rect(rModeCard.x + 16f, rModeCard.y + 40f, 270f, 56f), spec != null ? spec.tip : "", mp);
+
+        // ---- 右侧提示 ----
+        var h1 = new GUIStyle(sMid); h1.normal.textColor = new Color(0.90f, 0.96f, 0.92f); h1.alignment = TextAnchor.MiddleRight;
+        GUI.Label(new Rect(uiW - 420f, 440f, 400f, 28f), "8×8 公里海岛 · 11 据点 · 可上楼可翻窗", h1);
+        var h2 = new GUIStyle(sSmall); h2.normal.textColor = new Color(0.78f, 0.86f, 0.82f); h2.alignment = TextAnchor.MiddleRight;
+        GUI.Label(new Rect(uiW - 420f, 470f, 400f, 24f), "左半屏拖动移动 · 右半屏拖动转向 · 右下开火", h2);
+
+        // ---- 底部：队伍 + 开始按钮 + 震动 ----
+        var sq = new GUIStyle(sSmall); sq.normal.textColor = new Color(0.86f, 0.92f, 0.88f); sq.alignment = TextAnchor.MiddleLeft;
+        GUI.Label(new Rect(28f, 632f, 260f, 48f), "队伍 1/4  ·  单人四排", sq);
+
+        Fill(new Rect(rStart.x - 3f, rStart.y - 3f, rStart.width + 6f, rStart.height + 6f), new Color(0f, 0f, 0f, 0.35f));
+        Fill(rStart, new Color(0.94f, 0.72f, 0.20f, 1f));
+        Fill(new Rect(rStart.x, rStart.y + rStart.height - 6f, rStart.width, 6f), new Color(0.72f, 0.50f, 0.10f, 1f));
+        var bt = new GUIStyle(sBig);
+        bt.normal.textColor = new Color(0.10f, 0.08f, 0.02f);
+        bt.fontSize = sBig.fontSize + 6;
+        GUI.Label(rStart, "开 始 游 戏", bt);
+
+        Fill(rVib, new Color(1f, 1f, 1f, 0.12f));
+        var vt = new GUIStyle(sSmall);
+        vt.normal.textColor = vibrateOn ? new Color(0.55f, 0.95f, 0.70f) : new Color(0.70f, 0.72f, 0.70f);
+        GUI.Label(rVib, vibrateOn ? "震动：开" : "震动：关", vt);
+
+        if (dbgTap.Length > 0)
+        {
+            var dt2 = new GUIStyle(sSmall);
+            dt2.normal.textColor = new Color(0.65f, 0.70f, 0.68f, 0.7f);
+            dt2.alignment = TextAnchor.MiddleLeft;
+            GUI.Label(new Rect(28f, 592f, 600f, 20f), dbgTap, dt2);
+        }
+    }
+
+    void DrawTab(Rect r, string label, bool on)
+    {
+        Fill(r, on ? new Color(0.94f, 0.72f, 0.20f, 0.92f) : new Color(0f, 0f, 0f, 0.45f));
+        if (on) Fill(new Rect(r.x, r.y, 4f, r.height), new Color(1f, 1f, 1f, 0.85f));
+        var st = new GUIStyle(sMid);
+        st.normal.textColor = on ? new Color(0.10f, 0.08f, 0.02f) : new Color(0.85f, 0.90f, 0.87f);
+        GUI.Label(r, label, st);
     }
 
     void DrawCard(Rect r, string title, string tip, bool on)
