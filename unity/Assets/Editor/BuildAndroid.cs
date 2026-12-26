@@ -155,7 +155,6 @@ public static class BuildAndroid
                 return;
             }
             PlayerSettings.SetIcons(NamedBuildTarget.Android, new Texture2D[] { tex }, IconKind.Application);
-            PlayerSettings.SetIcons(NamedBuildTarget.Android, new Texture2D[] { tex }, IconKind.Round);
             Debug.Log("[BUILD] 已设置游戏图标");
         }
         catch (System.Exception e)
