@@ -82,8 +82,8 @@ public static class BuildAndroid
         PlayerSettings.companyName = "COVEPVP";
         PlayerSettings.productName = "COVEPVP";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "xin.glmegf.covepvp");
-        PlayerSettings.bundleVersion = "3.4.0";
-        PlayerSettings.Android.bundleVersionCode = 34000;
+        PlayerSettings.bundleVersion = "3.5.0";
+        PlayerSettings.Android.bundleVersionCode = 35000;
 
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.allowedAutorotateToPortrait = false;

@@ -410,6 +410,10 @@ public static class World
         }
         for (int i = 0; i < 3; i++)
             Bld.Car(root, G(c.x - 40f + i * 30f, c.z + 52f), (float)rnd.NextDouble() * 180f, new Color(0.52f, 0.53f, 0.56f));
+        Bld.Lamp(root, G(c.x - 44f, c.z + 44f), 0f);
+        Bld.Lamp(root, G(c.x + 44f, c.z + 44f), 90f);
+        Bld.Lamp(root, G(c.x - 44f, c.z - 44f), 180f);
+        Bld.Lamp(root, G(c.x + 44f, c.z - 44f), 270f);
         Bld.Fence(root, G(c.x - 120f, c.z - 120f), G(c.x + 120f, c.z - 120f), 2.0f, new Color(0.5f, 0.5f, 0.47f));
         Bld.Fence(root, G(c.x - 120f, c.z - 120f), G(c.x - 120f, c.z + 130f), 2.0f, new Color(0.5f, 0.5f, 0.47f));
     }
@@ -514,6 +518,8 @@ public static class World
             if (mr != null) mr.sharedMaterial = Kit.SolidC(new Color(0.52f, 0.46f, 0.24f));
         }
 
+        Bld.Lamp(root, G(c.x - 12f, c.z + 40f), 0f);
+        Bld.Lamp(root, G(c.x + 30f, c.z - 30f), 180f);
         Bld.Car(root, G(c.x + 6f, c.z + 20f), 70f, new Color(0.55f, 0.36f, 0.28f));
         for (int i = 0; i < 4; i++)
             Bld.Crate(root, G(c.x - 20f + i * 3f, c.z + 78f), 1.2f, p.wood.color, i * 30f);

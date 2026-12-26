@@ -4,7 +4,7 @@ using UnityEngine;
 // 建筑与道具生成器：可进入的楼房、仓库、碉堡，以及集装箱、车辆、树木、围墙等掩体
 public class Pal
 {
-    public Material wall, wall2, floorM, trim, metal, wood, glass;
+    public Material wall, wall2, floorM, trim, metal, wood, glass, roof, roof2;
 
     public static Pal Make(Color[] c)
     {
@@ -16,6 +16,8 @@ public class Pal
         p.metal = Tex.M(Tex.Kind.Metal, c[4] * 1.2f, 0.35f, 0.42f, 0.7f);
         p.wood = Tex.M(Tex.Kind.Wood, c[5] * 1.15f, 0.55f, 0.12f, 0f);
         p.glass = Tex.M(Tex.Kind.Glass, new Color(0.30f, 0.42f, 0.48f), 0.7f, 0.88f, 0.15f);
+        p.roof = Tex.M(Tex.Kind.Tile, c[3] * 1.05f, 0.9f, 0.24f, 0f);
+        p.roof2 = Tex.M(Tex.Kind.Tile, new Color(0.52f, 0.50f, 0.52f), 0.9f, 0.2f, 0.15f);
         return p;
     }
 }
@@ -153,25 +155,29 @@ public static class Bld
             int baysS = Mathf.Clamp(Mathf.RoundToInt(d / 6.5f), 2, 6);
 
             // 前墙 +z：一层中间开门
-            var ops = WinBays(w, baysF, 1.7f, 1.05f, 2.2f);
+            var opsF = WinBays(w, baysF, 1.7f, 1.05f, 2.2f);
             if (f == 0)
             {
-                ops.RemoveAll(o => o.x < 1.35f && o.y > -1.35f);
-                ops.Add(new Vector4(-1.2f, 1.2f, 0f, 2.35f));
+                opsF.RemoveAll(o => o.x < 1.35f && o.y > -1.35f);
+                opsF.Add(new Vector4(-1.2f, 1.2f, 0f, 2.35f));
             }
-            WallRun(t, new Vector3(0f, y0, d * 0.5f - thk * 0.5f), w, fh, thk, 0, ops, wm, "w_f" + f);
+            WallRun(t, new Vector3(0f, y0, d * 0.5f - thk * 0.5f), w, fh, thk, 0, opsF, wm, "w_f" + f);
+            Glaze(t, opsF, y0, d * 0.5f - thk * 0.5f, 0, p, f == 0, seed + f * 31, w, d);
 
             // 后墙 -z
-            ops = WinBays(w, baysF, 1.7f, 1.05f, 2.2f);
-            WallRun(t, new Vector3(0f, y0, -d * 0.5f + thk * 0.5f), w, fh, thk, 0, ops, wm, "w_b" + f);
+            var opsB = WinBays(w, baysF, 1.7f, 1.05f, 2.2f);
+            WallRun(t, new Vector3(0f, y0, -d * 0.5f + thk * 0.5f), w, fh, thk, 0, opsB, wm, "w_b" + f);
+            Glaze(t, opsB, y0, -d * 0.5f + thk * 0.5f, 0, p, false, seed + f * 31 + 7, w, d);
 
             // 左墙 -x
-            ops = WinBays(d, baysS, 1.7f, 1.05f, 2.2f);
-            WallRun(t, new Vector3(-w * 0.5f + thk * 0.5f, y0, 0f), d, fh, thk, 1, ops, wm, "w_l" + f);
+            var opsL = WinBays(d, baysS, 1.7f, 1.05f, 2.2f);
+            WallRun(t, new Vector3(-w * 0.5f + thk * 0.5f, y0, 0f), d, fh, thk, 1, opsL, wm, "w_l" + f);
+            Glaze(t, opsL, y0, -w * 0.5f + thk * 0.5f, 1, p, false, seed + f * 31 + 13, w, d);
 
             // 右墙 +x
-            ops = WinBays(d, baysS, 1.7f, 1.05f, 2.2f);
-            WallRun(t, new Vector3(w * 0.5f - thk * 0.5f, y0, 0f), d, fh, thk, 1, ops, wm, "w_r" + f);
+            var opsR = WinBays(d, baysS, 1.7f, 1.05f, 2.2f);
+            WallRun(t, new Vector3(w * 0.5f - thk * 0.5f, y0, 0f), d, fh, thk, 1, opsR, wm, "w_r" + f);
+            Glaze(t, opsR, y0, w * 0.5f - thk * 0.5f, 1, p, false, seed + f * 31 + 19, w, d);
 
             // 楼层地面（顶层是屋顶）
             float nextY = y0 + fh;
@@ -182,11 +188,19 @@ public static class Bld
 
             if (top)
             {
-                // 屋顶女儿墙
-                WallRun(t, new Vector3(0f, nextY, d * 0.5f - 0.2f), w, 0.95f, 0.3f, 0, null, p.trim, "par_f");
-                WallRun(t, new Vector3(0f, nextY, -d * 0.5f + 0.2f), w, 0.95f, 0.3f, 0, null, p.trim, "par_b");
-                WallRun(t, new Vector3(-w * 0.5f + 0.2f, nextY, 0f), d, 0.95f, 0.3f, 1, null, p.trim, "par_l");
-                WallRun(t, new Vector3(w * 0.5f - 0.2f, nextY, 0f), d, 0.95f, 0.3f, 1, null, p.trim, "par_r");
+                bool gable = (Mathf.Abs(seed) % 5) < 3;
+                if (gable)
+                {
+                    GableRoof(t, w, d, nextY, p, seed);
+                }
+                else
+                {
+                    // 平顶 + 女儿墙
+                    WallRun(t, new Vector3(0f, nextY, d * 0.5f - 0.2f), w, 0.95f, 0.3f, 0, null, p.trim, "par_f");
+                    WallRun(t, new Vector3(0f, nextY, -d * 0.5f + 0.2f), w, 0.95f, 0.3f, 0, null, p.trim, "par_b");
+                    WallRun(t, new Vector3(-w * 0.5f + 0.2f, nextY, 0f), d, 0.95f, 0.3f, 1, null, p.trim, "par_l");
+                    WallRun(t, new Vector3(w * 0.5f - 0.2f, nextY, 0f), d, 0.95f, 0.3f, 1, null, p.trim, "par_r");
+                }
             }
         }
 
@@ -198,13 +212,34 @@ public static class Bld
             float px = Mathf.Lerp(-w * 0.5f + 1.2f, w * 0.5f - 1.2f, (float)rnd.NextDouble());
             float pz = Mathf.Lerp(-d * 0.5f + 1.4f, d * 0.2f, (float)rnd.NextDouble());
             if (px > stairX - 1.4f && px < holeX1 + 0.6f && pz < holeZ1) continue;
-            int kind = rnd.Next(3);
+            int kind = rnd.Next(6);
             if (kind == 0) Box(t, px, 0.75f, pz, 1.0f, 1.1f, 0.85f, p.wood, "table");
             else if (kind == 1) Box(t, px, 0.6f, pz, 1.2f, 0.9f, 1.2f, p.wood, "crate");
-            else
+            else if (kind == 2)
             {
                 Box(t, px, 1.0f, pz, 1.6f, 1.9f, 0.7f, p.wall2, "shelf");
                 Box(t, px, 2.0f, pz, 1.7f, 0.12f, 0.8f, p.trim, "shelfTop");
+            }
+            else if (kind == 3)
+            {
+                // 床
+                Box(t, px, 0.28f, pz, 2.0f, 0.55f, 0.95f, p.wood, "bedFrame");
+                Box(t, px, 0.62f, pz, 1.9f, 0.18f, 0.88f, Tex.M(Tex.Kind.Cloth, new Color(0.72f, 0.70f, 0.62f)), "mattress");
+                Box(t, px, 0.80f, pz + 0.55f, 0.7f, 0.16f, 0.4f, Tex.M(Tex.Kind.Cloth, Color.white), "pillow");
+            }
+            else if (kind == 4)
+            {
+                // 衣柜
+                Box(t, px, 1.05f, pz, 1.1f, 2.1f, 0.6f, p.wood, "wardrobe");
+                Box(t, px + 0.28f, 1.05f, pz + 0.31f, 0.05f, 0.9f, 0.04f, p.metal, "handle");
+            }
+            else
+            {
+                // 桌 + 椅
+                Box(t, px, 0.74f, pz, 1.2f, 0.10f, 0.8f, p.wood, "deskTop");
+                Box(t, px - 0.5f, 0.36f, pz - 0.34f, 0.08f, 0.72f, 0.08f, p.wood, "leg");
+                Box(t, px + 0.5f, 0.36f, pz + 0.34f, 0.08f, 0.72f, 0.08f, p.wood, "leg");
+                Box(t, px + 1.0f, 0.45f, pz, 0.5f, 0.06f, 0.5f, p.wood, "chair");
             }
         }
 
@@ -212,6 +247,122 @@ public static class Bld
         return t;
     }
 
+
+    // 窗玻璃、窗台、门扇
+    static void Glaze(Transform t, List<Vector4> ops, float y0, float wallCoord, int axis, Pal p, bool groundDoor, int seed, float w, float d)
+    {
+        if (ops == null) return;
+        var rnd = new System.Random(seed);
+        for (int i = 0; i < ops.Count; i++)
+        {
+            var o = ops[i];
+            float width = o.y - o.x;
+            float sill = o.z;
+            float head = o.w;
+            float cx = (o.x + o.y) * 0.5f;
+            float cy = y0 + (sill + head) * 0.5f;
+            float hgt = head - sill;
+
+            // 门洞：装门扇
+            if (sill < 0.05f && width < 3.0f)
+            {
+                if (!groundDoor || width < 1.5f) continue;
+                float ang = 24f + (float)rnd.NextDouble() * 10f;
+                Quaternion rot = Quaternion.Euler(0f, ang, 0f);
+                Vector3 hinge = axis == 0
+                    ? new Vector3(cx - width * 0.5f, y0 + 1.15f, wallCoord)
+                    : new Vector3(wallCoord, y0 + 1.15f, cx - width * 0.5f);
+                Vector3 off = rot * new Vector3(width * 0.47f, 0f, 0f);
+                var panel = Kit.Cube(t, t.TransformPoint(hinge + off), new Vector3(width * 0.94f, 2.25f, 0.06f), p.wood, "door", true);
+                panel.transform.localRotation = axis == 0 ? rot : rot * Quaternion.Euler(0f, 90f, 0f);
+                Box(t, cx + (axis == 0 ? 0f : (wallCoord > 0 ? 0.12f : -0.12f)), y0 + 2.32f, axis == 0 ? wallCoord : cx, axis == 0 ? width + 0.3f : 0.22f, 0.12f, axis == 0 ? 0.22f : width + 0.3f, p.trim, "lintel");
+                continue;
+            }
+
+            if (width < 0.5f || hgt < 0.4f) continue;
+
+            // 窗台 + 过梁
+            if (axis == 0)
+            {
+                Box(t, cx, y0 + sill - 0.04f, wallCoord, width + 0.28f, 0.09f, 0.28f, p.trim, "sill");
+                Box(t, cx, y0 + head + 0.06f, wallCoord, width + 0.34f, 0.12f, 0.3f, p.trim, "lintel");
+                if (rnd.NextDouble() < 0.78)
+                    Box(t, cx, cy, wallCoord, width - 0.05f, hgt - 0.05f, 0.035f, p.glass, "glass");
+            }
+            else
+            {
+                Box(t, wallCoord, y0 + sill - 0.04f, cx, 0.28f, 0.09f, width + 0.28f, p.trim, "sill");
+                Box(t, wallCoord, y0 + head + 0.06f, cx, 0.3f, 0.12f, width + 0.34f, p.trim, "lintel");
+                if (rnd.NextDouble() < 0.78)
+                    Box(t, wallCoord, cy, cx, 0.035f, hgt - 0.05f, width - 0.05f, p.glass, "glass");
+            }
+        }
+    }
+
+    // 坡屋顶：两片斜板 + 山墙补块（不用自定义网格，稳且便宜）
+    static void GableRoof(Transform t, float w, float d, float topY, Pal p, int seed)
+    {
+        bool alongX = w >= d;
+        float span = alongX ? d : w;        // 跨度
+        float ridge = alongX ? w : d;       // 屋脊长度
+        float rise = Mathf.Clamp(span * 0.30f, 1.2f, 3.4f);
+        float angle = Mathf.Atan2(rise, span * 0.5f) * Mathf.Rad2Deg;
+        float slopeLen = Mathf.Sqrt(rise * rise + span * span * 0.25f) + 0.5f;
+        Material rm = (Mathf.Abs(seed) % 3 == 0) ? p.roof2 : p.roof;
+
+        Vector3 eaveOff = alongX ? new Vector3(0f, 0f, span * 0.25f) : new Vector3(span * 0.25f, 0f, 0f);
+        Vector3 ridgePos = new Vector3(0f, topY + rise * 0.5f, 0f);
+
+        for (int k = -1; k <= 1; k += 2)
+        {
+            var go = Kit.Cube(t, t.TransformPoint(ridgePos + eaveOff * k),
+                alongX ? new Vector3(ridge + 0.9f, 0.26f, slopeLen) : new Vector3(slopeLen, 0.26f, ridge + 0.9f),
+                rm, "roofSlope", true);
+            go.transform.localRotation = alongX ? Quaternion.Euler(angle * k, 0f, 0f) : Quaternion.Euler(0f, 0f, -angle * k);
+        }
+
+        // 山墙三角（用几层递减的方块近似）
+        int layers = 4;
+        for (int i = 0; i < layers; i++)
+        {
+            float f0 = (float)i / layers;
+            float f1 = (float)(i + 1) / layers;
+            float hgt = rise / layers;
+            float wid = span * (1f - f0 * 0.85f);
+            float y = topY + (f0 + 0.5f) * hgt;
+            if (alongX)
+            {
+                Box(t, -ridge * 0.5f + 0.12f, y, 0f, 0.24f, hgt + 0.02f, wid, p.wall, "gableL");
+                Box(t, ridge * 0.5f - 0.12f, y, 0f, 0.24f, hgt + 0.02f, wid, p.wall, "gableR");
+            }
+            else
+            {
+                Box(t, 0f, y, -ridge * 0.5f + 0.12f, wid, hgt + 0.02f, 0.24f, p.wall, "gableL");
+                Box(t, 0f, y, ridge * 0.5f - 0.12f, wid, hgt + 0.02f, 0.24f, p.wall, "gableR");
+            }
+        }
+    }
+
+    // 路灯
+    public static void Lamp(Transform parent, Vector3 pos, float yaw)
+    {
+        var t = new GameObject("Lamp").transform;
+        t.SetParent(parent, false);
+        t.position = pos;
+        t.rotation = Quaternion.Euler(0f, yaw, 0f);
+        var metal = Tex.M(Tex.Kind.Metal, new Color(0.30f, 0.31f, 0.32f));
+        var lampM = Tex.M(Tex.Kind.Glass, new Color(0.95f, 0.92f, 0.78f));
+        var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        pole.name = "pole";
+        pole.transform.SetParent(t, false);
+        pole.transform.localPosition = new Vector3(0f, 3.2f, 0f);
+        pole.transform.localScale = new Vector3(0.16f, 3.2f, 0.16f);
+        var pc = pole.GetComponent<Collider>(); if (pc != null) Object.Destroy(pc);
+        var pr = pole.GetComponent<Renderer>(); if (pr != null) pr.sharedMaterial = metal;
+        Box(t, 0.55f, 6.4f, 0f, 1.3f, 0.12f, 0.12f, metal, "arm");
+        Box(t, 1.1f, 6.25f, 0f, 0.55f, 0.22f, 0.4f, lampM, "head");
+        t.gameObject.isStatic = true;
+    }
     // ---------- 仓库 / 厂房：单层挑高 ----------
     public static Transform Warehouse(Transform parent, Vector3 pos, float w, float d, float h, Pal p, int seed, bool openFront)
     {
