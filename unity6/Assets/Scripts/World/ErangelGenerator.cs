@@ -239,8 +239,8 @@ public class ErangelGenerator : MonoBehaviour
 
         // 地表分层：草地 / 公路土 / 沙滩 / 岩石
         var layers = new TerrainLayer[4];
-        layers[0] = MakeLayer(grassMat.mainTexture, 9f);
-        layers[1] = MakeLayer(roadMat.mainTexture, 7f);
+        layers[0] = MakeLayer((Texture2D)grassMat.mainTexture, 9f);
+        layers[1] = MakeLayer((Texture2D)roadMat.mainTexture, 7f);
         layers[2] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.78f, 0.72f, 0.55f), 0.2f), 8f);
         layers[3] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.48f, 0.47f, 0.45f), 0.25f), 12f);
         td.terrainLayers = layers;
