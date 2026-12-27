@@ -1,35 +1,119 @@
-# COVEPVP · Unity 6 艾伦格大逃杀（工程包）
+# COVEPVP · 大逃杀（Unity 2022.3 LTS + NGO 联机）
 
-这套工程是**可直接运行的 Unity 6 项目**：打开后不用摆场景、不用拖预制体，运行即自动生成 8×8km 艾伦格风格海岛、10 个据点可进入建筑、跳伞开局、毒圈、AI 敌人、战利品和手机触屏操作。
+写实风安卓大逃杀原型：运输机航线 → 跳伞 → 缩圈 → 拾取 → 枪械对战 → 结算。
+本工程包含两条可运行路径：
 
-## 一、怎么跑起来
-1. Unity Hub → Add → 选择本文件夹（Unity 版本 6000.x，即 Unity 6）。
-2. 首次打开会自动创建 `Assets/Scenes/Main.unity` 并写入包名 `com.xiyu.covepvp`、横屏、IL2CPP/ARM64。
-3. 点 Play：先空投（自由下落，按跳跃键开伞或 200m 自动开伞）→ 落地 → 搜物资打 AI。
+- **单机练枪（Solo）**：自动装配，开箱即玩，用于调手感与测地图。
+- **NGO 联机（Online）**：Netcode for GameObjects + UnityTransport + Relay + Matchmaker（排队预留），服务器权威同步。
 
-键鼠（编辑器内测试）：WASD 移动，鼠标视角，左键开火，R 换弹，1/2 切枪，空格跳伞/跳跃，回车重开。
+## 一、运行环境
 
-## 二、出安卓 APK
-- 编辑器菜单：`COVEPVP → 打包 Android APK`，输出 `Builds/COVEPVP.apk`。
-- 需要先装 Unity 的 Android Build Support（SDK/NDK/JDK 可在 Unity Hub 勾选安装）。
-- 包名 `com.xiyu.covepvp`，横屏，最低 Android 7.0（API 24）。
+- 编辑器：Unity **2022.3 LTS**（ProjectVersion 为 2022.3.22f1）。
+- 目标平台：Android（API 24+，IL2CPP / ARM64，横屏）。
+- 渲染管线：URP（包已引入；现有程序化材质走 Standard/Unlit 兜底链，保证出包不黑屏）。
 
-## 三、内容清单
-| 模块 | 文件 | 说明 |
+## 二、已安装的官方包（Packages/manifest.json）
+
+| 包 | 用途 |
+|---|---|
+| com.unity.netcode.gameobjects 1.9.1 | 联机网络层（唯一同步层） |
+| com.unity.services.relay 1.1.1 | Relay 中继分配 |
+| com.unity.services.matchmaker 1.1.5 | 匹配排队（预留接入点） |
+| com.unity.services.authentication 2.7.4 | 匿名登录 |
+| com.unity.services.vivox 16.10.0 | 队伍语音（后续接入） |
+| com.unity.multiplayer.tools 1.1.0 | 联机调试工具 |
+| com.unity.render-pipelines.universal 14.0.11 | URP |
+| com.unity.inputsystem 1.7.0 | 新输入系统（旧 Input 同步保留可用） |
+| com.unity.cinemachine 2.9.7 | 相机/第三人称过肩 |
+| com.unity.terrain-tools 3.0.0-preview | 地形工具 |
+| com.unity.animation.rigging 1.1.1 | 人形 IK/动画骨架 |
+| com.unity.textmeshpro 3.0.6 | HUD 文本 |
+| com.unity.addressables 1.21.20 | 地图分块异步加载 |
+| com.unity.burst 1.8.17 | AI/弹道/Burst 优化 |
+| com.unity.collections 2.1.4 | 原生集合 |
+| com.unity.probuilder 5.2.0 | 原型拼装 |
+| com.unity.timeline 1.7.6 | 开场动画/过场 |
+
+## 三、网络架构（硬性规则，勿违反）
+
+```
+本地手感层（PlayerFPS / FPS Engine）
+   · 移动、滑铲、蹲伏、探头、瞄准、换弹、后坐力、武器手感、动画
+        │  只上报意图（ServerRpc），不自改服务器状态
+        ▼
+NGO 服务器（权威）
+   · 位置/旋转/血量/护甲/击杀/跳伞状态/毒圈/空投/拾取/命中判定
+        │  NetworkVariable / ClientRpc 复制结果
+        ▼
+其他客户端（插值表现）
+```
+
+- **唯一同步层是 NGO**：禁止 Mirror、禁止 Photon（Fusion/Quantum）。
+- **FPS Engine（Cowsins）只做本地手感**：接入前关闭其 Mirror 多人模块，不引用 Mirror 程序集；代码边界见 `Assets/Scripts/Net/FpsEngineBridge.cs`。
+- 服务器侧战斗数值表在 `Net/CombatAuthoritative.cs`，客户端不能自报伤害。
+
+## 四、脚本清单
+
+### 联机层 `Assets/Scripts/Net/`
+
+| 文件 | 职责 |
+|---|---|
+| NetworkBootstrap.cs | 创建 NetworkManager + UnityTransport、注册网络预制体、Host/Join/Leave |
+| RelayConnector.cs | 创建/加入 Relay 分配，生成与传递房间号 |
+| MatchmakerConnector.cs | 匹配排队预留点（TODO 接 Matchmaker SDK） |
+| NetPlayer.cs | 玩家网络实体：位置/血量/护甲/击杀/跳伞状态同步，开火/跳伞/开伞请求，命中结算 |
+| NetZone.cs | 服务器推进毒圈阶段与收缩，圈外掉血服务器结算 |
+| NetLoot.cs | 地面拾取物：服务器生成、服务器结算拾取 |
+| NetAirdrop.cs | 空投管理器 + 补给箱网络实体 |
+| NetBot.cs | 联机 Bot：服务器模拟、状态复制 |
+| NetMatchDirector.cs | 对局编排：开局生成毒圈/空投/Bot |
+| CombatAuthoritative.cs | 服务器枪械伤害/射程表 |
+| SimpleObjectPool.cs | 曳光/特效/掉落物对象池 |
+| NetLobbyUI.cs | OnGUI 联机大厅：创建房间 / 加入房间 / 单机练枪 |
+| FpsEngineBridge.cs | 手感层接口与接入红线说明 |
+| NetConfig.cs | 对局数值与模式枚举 |
+
+### 单机层（沿用，未改动联机规则）
+
+`Scripts/Core` 启动装配、`Scripts/World` 地形/建筑/运输机/伞降、`Scripts/Player` 本地手感与枪械、`Scripts/Game` 单机对局与 AI、`Scripts/UI` HUD、`Scripts/Units` 人形/枪模。
+
+## 五、美术资产导入映射（Asset Store，手工导入）
+
+| 资产包 | 替换位置 | 当前兜底 |
 |---|---|---|
-| 启动装配 | `Scripts/Core/GameBootstrap.cs` | 光照、渲染、地图、玩家、毒圈、HUD 全运行时生成 |
-| 地图生成 | `Scripts/World/ErangelGenerator.cs` | 8×8km 地形、海岸线、山地、河流、公路、沙滩/草地/岩石分层、2600 棵树、10 据点 |
-| 建筑 | `Scripts/World/BuildingBuilder.cs` | 墙体分段留出门窗真空隙、楼板留楼梯洞、实心楼梯、可上屋顶，整栋合并成 1 个 mesh |
-| 玩家 | `Scripts/Player/PlayerFPS.cs` | 跳伞、移动、冲刺、跳跃、受击、护甲、死亡重开 |
-| 枪械 | `Scripts/Player/WeaponSystem.cs` | M416（连发）/ Kar98K（栓动）、射线命中、后坐力、弹道拖尾、枪口闪光、换弹 |
-| 对局 | `Scripts/Game/BattleRoyaleManager.cs` | 6 阶段缩圈、圈外掉血、35 个 AI、140 个战利品、存活人数、吃鸡判定 |
-| AI | `Scripts/Game/BotAI.cs` | 巡逻、发现玩家、开火、受击死亡 |
-| HUD/触屏 | `Scripts/UI/HudUI.cs` | 摇杆、开火（可边开火边滑屏转视角）、跳跃、换弹、切枪、血甲条、击杀数、缩圈倒计时、结算 |
-| 编辑器 | `Assets/Editor/COVEPVPSetup.cs` | 自动建场景、安卓配置、一键打包菜单 |
+| POLYGON Battle Royale Pack | 运输机/角色/枪械/载具/建筑 | 程序化几何体拼装 |
+| 写实 PBR 武器包（AK/M4/98k） | WeaponModels 枪模槽位 | 程序化拆件枪模 |
+| 降落伞 + 空投箱资产包 | ParachuteRig / NetAirdropCrate | 程序化伞面/箱子 |
+| 海岛城镇地图资产包 | 道路/树林/房屋/掩体 | ErangelGenerator 程序化地形与据点 |
 
-## 四、后续可继续加的内容（按优先级）
-1. 写实枪模 + 手臂动画（当前为逻辑枪械，命中/后坐力已完整）。
-2. 地图缩略图 / 小地图、跳伞航线、载具。
-3. 建筑贴图换成写实材质（现在用程序化混凝土/木料颜色）。
-4. 地图分块流式加载（`ChunkCuller` 已按 1km 区块开关，可扩展成 Addressables 动态加载）。
-5. 联机：接 Photon Fusion / Netcode 做真人匹配。
+## 六、第三方插件（部分需手工购买/导入，代码层已留替代）
+
+| 插件 | 说明 | 工程内替代 |
+|---|---|---|
+| A* Pathfinding Project | 大图 Bot 寻路（可选，可替 NavMesh） | 当前平面巡逻，接口可替换 |
+| DOTween | 补间动画 | 现有 Coroutine/Lerp |
+| Object Pooler | 对象池 | `SimpleObjectPool.cs` |
+| Odin Inspector | 编辑器 Inspector | 暂不依赖，编辑器菜单配置 |
+| Easy Save | 本地存档 | PlayerPrefs/JSON 预留 |
+
+## 七、出安卓 APK
+
+- 编辑器：菜单 `COVEPVP → 打包 Android APK`，输出 `build/Android/COVEPVP.apk`。
+- GitHub Actions：推送到 main 自动构建（工作流 `.github/workflows/build-unity6-apk.yml`），产物发布到 Release `unity6-latest`。
+- 联机功能需在 Unity Dashboard 关联项目 ID：Relay / Matchmaker / Vivox 凭据由服务侧注入，无需在包内写密钥。
+
+## 八、红线（禁止事项）
+
+- 不导入 MFPS 2.0。
+- 不使用 Photon 网络。
+- 不启用 FPS Engine 的 Mirror 多人功能，不出现第二套网络。
+- 不把客户端上报的开火/伤害结果直接当作服务器判定结果。
+
+## 九、后续迭代优先级
+
+1. 跳伞状态全链路细化（自由落体/开伞/落地状态机双向同步 + 运输机航线复制）。
+2. 地图 Addressables 分块流式加载，控制安卓内存。
+3. 小地图、击杀播报、装备面板、设置面板接 TMP。
+4. Vivox 队伍语音与 3D 空间音效。
+5. Bot 接入 NavMesh / A* 跑毒寻路。
+6. 写实枪模与角色 IK 动画替换。

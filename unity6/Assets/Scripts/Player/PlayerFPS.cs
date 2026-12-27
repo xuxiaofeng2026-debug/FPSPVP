@@ -41,6 +41,10 @@ public class PlayerFPS : MonoBehaviour
     public float Sensitivity = 0.12f;
 
     public bool ThirdPerson;
+
+    /// <summary>联机时为远端玩家：跳过本地输入与自主移动，姿态由 NetPlayer 复制驱动。</summary>
+    [HideInInspector] public bool IsRemote;
+
     public bool IsMobile
     {
         get
@@ -143,6 +147,10 @@ public class PlayerFPS : MonoBehaviour
 
     void Update()
     {
+        if (IsRemote) return;
+        // 联机网络预制体在未完成 Init 前，World/Cam/Body 都还没装配，直接跳过避免空引用。
+        if (World == null && Cam == null && Body == null) return;
+
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
