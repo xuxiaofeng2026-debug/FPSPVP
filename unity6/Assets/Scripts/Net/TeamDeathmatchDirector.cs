@@ -125,10 +125,10 @@ namespace COVEPVP.Net
         public Vector3 TeamSpawn(byte team)
         {
             var spawns = team == 0 ? NetConfig.TdmRedSpawns : NetConfig.TdmBlueSpawns;
-            Vector3 base = spawns[Random.Range(0, spawns.Length)];
+            Vector3 spawn = spawns[Random.Range(0, spawns.Length)];
             var world = Object.FindObjectOfType<ErangelGenerator>();
-            float y = world != null ? world.SampleHeight(base) : 0f;
-            return new Vector3(base.x, y + 0.2f, base.z);
+            float y = world != null ? world.SampleHeight(spawn) : 0f;
+            return new Vector3(spawn.x, y + 0.2f, spawn.z);
         }
     }
 }

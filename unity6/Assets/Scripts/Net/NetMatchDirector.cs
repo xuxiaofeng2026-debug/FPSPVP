@@ -46,9 +46,9 @@ namespace COVEPVP.Net
             {
                 byte team = i % 2 == 0 ? (byte)0 : (byte)1;
                 var spawns = team == 0 ? NetConfig.TdmRedSpawns : NetConfig.TdmBlueSpawns;
-                Vector3 base = spawns[Random.Range(0, spawns.Length)];
+                Vector3 spawn = spawns[Random.Range(0, spawns.Length)];
                 Vector2 off = Random.insideUnitCircle * 120f;
-                Vector3 pos = new Vector3(base.x + off.x, 0f, base.z + off.y);
+                Vector3 pos = new Vector3(spawn.x + off.x, 0f, spawn.z + off.y);
                 var world = FindObjectOfType<ErangelGenerator>();
                 if (world != null) pos.y = world.SampleHeight(pos) + 0.2f;
                 NetBot.Spawn(pos, team);
