@@ -64,10 +64,10 @@ public static class COVEPVPSetup
         try { PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24; }
         catch (System.Exception e) { Debug.LogWarning("[COVEPVP] minSdk：" + e.Message); }
 
-        try { PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34; }
+        try { PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)34; }
         catch (System.Exception e) { Debug.LogWarning("[COVEPVP] targetSdk：" + e.Message); }
 
-        try { PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP); }
+        try { PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x); }
         catch (System.Exception e) { Debug.LogWarning("[COVEPVP] 脚本后端：" + e.Message); }
 
         try { PlayerSettings.colorSpace = ColorSpace.Gamma; } catch { }
