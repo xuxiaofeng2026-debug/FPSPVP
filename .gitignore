@@ -5,6 +5,15 @@ unity/Build/
 unity/Builds/
 unity/Logs/
 unity/UserSettings/
+unity6/Library/
+unity6/Temp/
+unity6/Obj/
+unity6/Build/
+unity6/Builds/
+unity6/Logs/
+unity6/UserSettings/
+# CI 构建时拉取的 CC0 高清素材与打包产物，不进仓库
+unity6/Assets/AssetPacks/
 build/
 *.csproj
 *.sln
