@@ -65,8 +65,14 @@ public class PlayerFPS : MonoBehaviour
         Health = MaxHealth;
         Armor = 0f;
 
-        Vector3 spawn = new Vector3(Random.Range(1800f, 6200f), 0f, Random.Range(1800f, 6200f));
-        spawn.y = GroundY(spawn) + 420f;
+        Vector3 spawn = Vector3.zero;
+        for (int i = 0; i < 40; i++)
+        {
+            spawn = new Vector3(Random.Range(2200f, 6100f), 0f, Random.Range(2400f, 6900f));
+            float gh = GroundY(spawn);
+            if (gh > 4f) { spawn.y = gh + 420f; break; }
+            spawn.y = GroundY(spawn) + 420f;
+        }
         transform.position = spawn;
         yaw = Random.value * 360f;
         transform.rotation = Quaternion.Euler(0f, yaw, 0f);

@@ -1,46 +1,59 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 艾伦格风格 8×8km 岛屿大世界程序化生成（分帧版）：
-/// 海岸线 / 山地 / 河流 / 公路 / 沙滩 / 草地 / 岩石分层 / 成片树林 / 10 个可进入建筑的据点。
-/// 每一步都能在手机上边生成边显示进度，不会黑屏卡死。
+/// 艾伦格（Erangel）8×8km 岛图复刻：
+/// 主岛 + 南部索斯诺夫卡军事基地岛 + 两座跨海大桥 + 贯穿河流 + 22 个具名据点（街道网格城镇、港区、监狱、军事基地、发电站、学校、采石场…）。
+/// 地形、道路、地表分层、树林、建筑全部程序化生成，按 1000m 区块合批。
 /// </summary>
 public class ErangelGenerator : MonoBehaviour
 {
     public const float MapSize = 8000f;
-    public const float TerrainHeight = 550f;
+    public const float TerrainHeight = 420f;
+    public const float SeaLevel = -1.5f;
 
     public Terrain Terrain;
-    public Transform PropsRoot;
     public Transform ChunksRoot;
 
-    public string[] PoiNames =
-    {
-        "Pochinki", "Rozhok", "Georgopol", "Mylta", "Yasnaya Polyana",
-        "School", "Prison", "Sosnovka Base", "Gatka", "Zharki"
-    };
-    public Vector3[] PoiPositions = new Vector3[10];
+    public string[] PoiNames;
+    public Vector3[] PoiPositions;
     public readonly List<Vector3> LootPoints = new List<Vector3>();
+
+    // 据点：name / x / z / 半径 / 建筑数 / 样式
+    struct Site
+    {
+        public string Name;
+        public float X;
+        public float Z;
+        public float Radius;
+        public int Count;
+        public int Style;
+        public float Base;
+
+        public Site(string n, float x, float z, float r, int c, int s)
+        {
+            Name = n; X = x; Z = z; Radius = r; Count = c; Style = s; Base = 0f;
+        }
+    }
+
+    Site[] sites;
 
     float[,] heightCache;
     float[,] roadMap;
-    int hRes = 513;   // 手机端分辨率：1025 太吃内存与首帧时间
-    int aRes = 512;
+    const int hRes = 513;
+    const int aRes = 512;
 
-    List<Vector2[]> roads = new List<Vector2[]>();
+    readonly List<Vector2[]> roads = new List<Vector2[]>();
     Vector2[] river;
-    Dictionary<Vector2Int, Transform> chunks = new Dictionary<Vector2Int, Transform>();
 
-    Material grassMat, roadMat, concreteMat, crateMat, treeMat, waterMat;
+    Material grassMat, roadMat, sandMat, rockMat, concreteMat, metalMat, woodMat, waterMat, roofMat, treeLeafMat;
 
-    const float ChunkSize = 1000f;
+    readonly Dictionary<Vector2Int, TownBuilder.Batch> batches = new Dictionary<Vector2Int, TownBuilder.Batch>();
 
     public string LastError { get; private set; }
 
-    // ---------------------------------------------------------------- 入口（编辑器/同步调用）
+    // ================================================================ 入口
     public void Generate()
     {
         var stack = new Stack();
@@ -50,125 +63,181 @@ public class ErangelGenerator : MonoBehaviour
             var it = (IEnumerator)stack.Peek();
             bool moved;
             try { moved = it.MoveNext(); }
-            catch (Exception e) { Debug.LogException(e); break; }
+            catch (System.Exception e) { Debug.LogException(e); break; }
             if (!moved) { stack.Pop(); continue; }
             var inner = it.Current as IEnumerator;
             if (inner != null) stack.Push(inner);
         }
     }
 
-    // ---------------------------------------------------------------- 入口（分帧）
-    public IEnumerator GenerateCo(Action<float, string> report)
+    public IEnumerator GenerateCo(System.Action<float, string> report)
     {
         UnityEngine.Random.InitState(20261227);
 
-        yield return Step(report, 0.03f, "生成地表材质", CreateMaterials);
-        yield return Step(report, 0.06f, "规划据点与公路", () => { SetupPoi(); SetupRoads(); });
+        yield return Step(report, 0.02f, "生成地表材质", CreateMaterials);
+        yield return Step(report, 0.04f, "布置艾伦格据点与路网", () => { SetupSites(); SetupRoads(); });
         yield return BuildTerrainCo(report);
-        yield return Step(report, 0.82f, "铺设海面", BuildWater);
+        yield return Step(report, 0.74f, "注入海水", BuildWater);
+        yield return BuildBridges(report);
         yield return PlaceTreesCo(report);
-        yield return PlacePoiBuildingsCo(report);
+        yield return BuildTownsCo(report);
+        yield return Step(report, 0.99f, "合并区块", FlushChunks);
 
-        if (report != null) report(1f, "艾伦格地图完成");
-        Debug.Log("[COVEPVP] 艾伦格地图生成完成：" + MapSize + "m × " + MapSize + "m，据点 " + PoiNames.Length + " 个，战利品点 " + LootPoints.Count);
+        if (report != null) report(1f, "艾伦格就绪");
+        Debug.Log("[COVEPVP] 艾伦格生成完成：据点 " + PoiNames.Length + " 个，战利品点 " + LootPoints.Count);
     }
 
-    IEnumerator Step(Action<float, string> report, float p, string label, Action action)
+    IEnumerator Step(System.Action<float, string> report, float p, string label, System.Action action)
     {
         if (report != null) report(p, label);
         yield return null;
         try { action(); }
-        catch (Exception e)
+        catch (System.Exception e)
         {
             LastError = label + " 失败：" + e.Message;
             Debug.LogException(e);
         }
     }
 
-    // ---------------------------------------------------------------- 材质
+    // ================================================================ 材质
     void CreateMaterials()
     {
-        grassMat = MeshUtils.Mat(new Color(0.33f, 0.40f, 0.20f));
-        roadMat = MeshUtils.Mat(new Color(0.42f, 0.38f, 0.30f));
-        concreteMat = MeshUtils.Mat(new Color(0.72f, 0.70f, 0.66f));
-        crateMat = MeshUtils.Mat(new Color(0.52f, 0.38f, 0.22f));
-        treeMat = MeshUtils.Mat(new Color(0.20f, 0.34f, 0.18f));
-        waterMat = MeshUtils.Mat(new Color(0.10f, 0.26f, 0.36f));
+        grassMat = MeshUtils.Mat(new Color(0.36f, 0.43f, 0.24f));
+        roadMat = MeshUtils.Mat(new Color(0.28f, 0.27f, 0.26f));
+        sandMat = MeshUtils.Mat(new Color(0.80f, 0.75f, 0.60f));
+        rockMat = MeshUtils.Mat(new Color(0.46f, 0.45f, 0.43f));
+        concreteMat = MeshUtils.Mat(new Color(0.70f, 0.69f, 0.66f));
+        metalMat = MeshUtils.Mat(new Color(0.36f, 0.38f, 0.40f));
+        woodMat = MeshUtils.Mat(new Color(0.46f, 0.34f, 0.22f));
+        waterMat = MeshUtils.Mat(new Color(0.09f, 0.24f, 0.33f));
+        roofMat = MeshUtils.Mat(new Color(0.55f, 0.35f, 0.30f));
+        treeLeafMat = MeshUtils.Mat(new Color(0.18f, 0.32f, 0.16f));
     }
 
-    static Texture2D Tex(Material m, Color fallback)
+    // ================================================================ 据点表（对照官方艾伦格地图相对位置）
+    void SetupSites()
     {
-        Texture2D t = null;
-        if (m != null) t = m.mainTexture as Texture2D;
-        if (t == null) t = MeshUtils.NoiseTexture(fallback, 0.2f);
-        return t;
-    }
+        sites = new[]
+        {
+            new Site("Pochinki",        4200f, 4150f, 150f, 40, 0),
+            new Site("Rozhok",          3900f, 5250f, 120f, 26, 0),
+            new Site("Georgopol",       1800f, 5750f, 150f, 30, 1),
+            new Site("Georgopol South", 1850f, 4880f, 140f, 26, 1),
+            new Site("Yasnaya Polyana", 6380f, 5050f, 150f, 34, 2),
+            new Site("Mylta",           5900f, 2900f, 140f, 30, 3),
+            new Site("Mylta Power",     6500f, 2250f, 140f, 10, 7),
+            new Site("School",          4400f, 4780f, 100f, 10, 8),
+            new Site("Prison",          5400f, 6480f, 120f, 12, 5),
+            new Site("Sosnovka Base",   4950f,  950f, 320f, 34, 6),
+            new Site("Gatka",           2200f, 3900f, 110f, 16, 4),
+            new Site("Zharki",          1650f, 7480f, 100f, 14, 4),
+            new Site("Primorsk",        1400f, 2620f, 110f, 16, 4),
+            new Site("Ferry Pier",      1700f, 1720f,  90f,  6, 9),
+            new Site("Quarry",          2600f, 2480f, 170f,  8, 10),
+            new Site("Shelter",         5050f, 2400f, 100f,  6, 11),
+            new Site("Novorepnoye",     4700f, 1520f, 110f, 14, 4),
+            new Site("Stalber",         4580f, 7000f, 140f,  6, 12),
+            new Site("Kameshki",        6250f, 7180f, 100f, 12, 4),
+            new Site("Lipovka",         6650f, 6250f, 100f, 10, 4),
+            new Site("Severny",         3400f, 7420f, 100f, 12, 4),
+            new Site("Ruins",           4560f, 5860f, 100f,  8, 13)
+        };
 
-    // ---------------------------------------------------------------- 据点
-    void SetupPoi()
-    {
-        PoiPositions[0] = new Vector3(4100f, 0f, 4120f); // Pochinki 中心
-        PoiPositions[1] = new Vector3(3900f, 0f, 2200f); // Rozhok
-        PoiPositions[2] = new Vector3(1800f, 0f, 1500f); // Georgopol（港口）
-        PoiPositions[3] = new Vector3(5900f, 0f, 5650f); // Mylta
-        PoiPositions[4] = new Vector3(6300f, 0f, 3300f); // Yasnaya
-        PoiPositions[5] = new Vector3(4950f, 0f, 4650f); // School
-        PoiPositions[6] = new Vector3(2500f, 0f, 5750f); // Prison
-        PoiPositions[7] = new Vector3(3800f, 0f, 7100f); // Sosnovka 军事基地
-        PoiPositions[8] = new Vector3(2200f, 0f, 3900f); // Gatka
-        PoiPositions[9] = new Vector3(2100f, 0f, 900f);  // Zharki
+        PoiNames = new string[sites.Length];
+        PoiPositions = new Vector3[sites.Length];
+        for (int i = 0; i < sites.Length; i++)
+        {
+            PoiNames[i] = sites[i].Name;
+            float b = HeightBase(sites[i].X, sites[i].Z);
+            sites[i].Base = Mathf.Max(b, 4f);
+            PoiPositions[i] = new Vector3(sites[i].X, sites[i].Base, sites[i].Z);
+        }
     }
 
     void SetupRoads()
     {
         roads.Clear();
-        roads.Add(new[] { new Vector2(2100, 900), new Vector2(2600, 1800), new Vector2(3900, 2200) });
-        roads.Add(new[] { new Vector2(3900, 2200), new Vector2(4100, 4120) });
-        roads.Add(new[] { new Vector2(3900, 2200), new Vector2(3000, 2300), new Vector2(1800, 1500) });
-        roads.Add(new[] { new Vector2(4100, 4120), new Vector2(2200, 3900) });
-        roads.Add(new[] { new Vector2(2200, 3900), new Vector2(1800, 1500) });
-        roads.Add(new[] { new Vector2(4100, 4120), new Vector2(4950, 4650), new Vector2(6300, 3300) });
-        roads.Add(new[] { new Vector2(4950, 4650), new Vector2(5900, 5650) });
-        roads.Add(new[] { new Vector2(4100, 4120), new Vector2(3800, 7100) });
-        roads.Add(new[] { new Vector2(3800, 7100), new Vector2(2500, 5750) });
-        roads.Add(new[] { new Vector2(2500, 5750), new Vector2(2200, 3900) });
-        roads.Add(new[] { new Vector2(5900, 5650), new Vector2(3800, 7100) });
 
-        // 一条贯穿河流，从北方山区流向南海岸
+        // 主干线：Zharki – Severny – Stalber – Ruins – School – Pochinki – Shelter – Mylta
+        roads.Add(new[] { V(1650, 7480), V(2500, 7500), V(3400, 7420), V(4100, 7350), V(4580, 7000), V(4600, 6400), V(4560, 5860), V(4460, 5300), V(4400, 4780), V(4260, 4400), V(4200, 4150), V(4600, 3600), V(5100, 3150), V(5900, 2900) });
+        // 西线：Zharki – Georgopol – Georgopol South – Gatka – Quarry – Primorsk – Ferry Pier
+        roads.Add(new[] { V(1650, 7480), V(1620, 6600), V(1800, 5750), V(1820, 5300), V(1850, 4880), V(2050, 4400), V(2200, 3900), V(2450, 3300), V(2600, 2480), V(1900, 2450), V(1400, 2620), V(1520, 2100), V(1700, 1720) });
+        // 北线：Georgopol South – Rozhok – School
+        roads.Add(new[] { V(1850, 4880), V(2600, 5050), V(3300, 5180), V(3900, 5250), V(4300, 5000), V(4400, 4780) });
+        // 东线：Rozhok – Ruins – Prison – Kameshki
+        roads.Add(new[] { V(3900, 5250), V(4300, 5500), V(4560, 5860), V(5000, 6200), V(5400, 6480), V(5900, 6900), V(6250, 7180) });
+        roads.Add(new[] { V(6250, 7180), V(6600, 6700), V(6650, 6250), V(6500, 5700), V(6380, 5050) });
+        // 南线：Pochinki – Yasnaya；Mylta – Mylta Power
+        roads.Add(new[] { V(4200, 4150), V(4900, 4400), V(5600, 4700), V(6380, 5050) });
+        roads.Add(new[] { V(5900, 2900), V(6200, 2600), V(6500, 2250) });
+        // 东桥：Mylta – 军事基地岛
+        roads.Add(new[] { V(5900, 2900), V(5750, 2400), V(5700, 2050), V(5700, 1600), V(5000, 1400), V(4950, 950) });
+        // 西桥：Ferry Pier – 军事基地岛
+        roads.Add(new[] { V(1700, 1720), V(2500, 1780), V(3400, 1830), V(3450, 1500), V(3900, 1200), V(4300, 1050), V(4950, 950) });
+        // 军事基地跑道
+        roads.Add(new[] { V(4300, 950), V(5600, 950) });
+
+        // 河流：北部山区 → Georgopol 南北之间 → 西海岸入海
         river = new[]
         {
-            new Vector2(3600, 600), new Vector2(3450, 2000), new Vector2(3300, 3200),
-            new Vector2(3500, 4300), new Vector2(3400, 5600), new Vector2(3600, 6600),
-            new Vector2(3700, 7800)
+            V(3500, 7200), V(3150, 6300), V(2750, 5900), V(2150, 5560), V(1700, 5350), V(1300, 5100), V(1100, 4700)
         };
     }
 
-    // ---------------------------------------------------------------- 地形函数
-    float HeightAt(float x, float z)
+    static Vector2 V(float x, float z) { return new Vector2(x, z); }
+
+    // ================================================================ 地形基函数
+    static float Blob(float x, float z, float cx, float cz, float rx, float rz, float p)
     {
-        float cx = x - MapSize * 0.5f;
-        float cz = z - MapSize * 0.5f;
-        float rad = Mathf.Sqrt(cx * cx + cz * cz) / (MapSize * 0.5f);
+        float dx = Mathf.Abs(x - cx) / rx;
+        float dz = Mathf.Abs(z - cz) / rz;
+        return 1f - Mathf.Pow(Mathf.Pow(dx, p) + Mathf.Pow(dz, p), 1f / p);
+    }
 
-        float ang = Mathf.Atan2(cz, cx);
-        float coastNoise = Mathf.PerlinNoise(Mathf.Cos(ang) * 2.3f + 31f, Mathf.Sin(ang) * 2.3f + 17f);
-        float islandR = 0.80f + 0.13f * (coastNoise - 0.5f);
-        float inland = Mathf.Clamp01((islandR - rad) / 0.34f);
+    float LandValue(float x, float z)
+    {
+        float land = Blob(x, z, 4000f, 4450f, 3050f, 2560f, 3.2f);            // 主岛
+        land = Mathf.Max(land, Blob(x, z, 1900f, 7250f, 880f, 760f, 2.4f));   // 西北 Zharki 岬角
+        land = Mathf.Max(land, Blob(x, z, 3300f, 7350f, 900f, 540f, 2.4f));   // 北岸 Severny
+        land = Mathf.Max(land, Blob(x, z, 6650f, 5200f, 880f, 980f, 2.4f));   // 东岸 Yasnaya
+        land = Mathf.Max(land, Blob(x, z, 6100f, 3200f, 930f, 980f, 2.4f));   // 东南 Mylta
+        land = Mathf.Max(land, Blob(x, z, 1500f, 2700f, 800f, 880f, 2.4f));   // 西南 Primorsk
+        land = Mathf.Max(land, Blob(x, z, 1650f, 5550f, 680f, 780f, 2.4f));   // 西岸 Georgopol
+        land = Mathf.Max(land, Blob(x, z, 4900f, 1000f, 1280f, 740f, 2.2f));  // 南部军事基地岛
 
-        float hills = Mathf.PerlinNoise(x * 0.00042f + 11f, z * 0.00042f + 5f);
-        float detail = Mathf.PerlinNoise(x * 0.0021f + 3f, z * 0.0021f + 9f);
+        float n = Mathf.PerlinNoise(x * 0.00075f + 13f, z * 0.00075f + 7f);
+        land += (n - 0.5f) * 0.10f;
 
-        float h = inland * inland * 26f + inland * hills * 95f + inland * detail * 10f;
+        // 两岛之间的海峡
+        if (z > 1780f && z < 1960f && x > 3100f && x < 5950f) land = Mathf.Min(land, -0.06f);
 
-        // 北侧山地（Zharki / 北部高地）
-        float north = Mathf.Clamp01((2500f - z) / 2200f);
-        h += north * inland * Mathf.PerlinNoise(x * 0.0009f + 7f, z * 0.0009f + 2f) * 150f;
+        return land;
+    }
 
-        // 军事基地所在的小岛地势平坦
-        float military = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(x, z), new Vector2(3800, 7100)) / 700f);
-        h = Mathf.Lerp(h, 8f, military * 0.75f);
+    float HeightBase(float x, float z)
+    {
+        float land = LandValue(x, z);
+        float inland = Mathf.Clamp01(land / 0.28f);
 
-        if (rad > islandR) h = Mathf.Lerp(h, -30f, Mathf.Clamp01((rad - islandR) / 0.09f));
+        float hills = Mathf.PerlinNoise(x * 0.00055f + 11f, z * 0.00055f + 5f);
+        float mid = Mathf.PerlinNoise(x * 0.0015f + 3f, z * 0.0015f + 9f);
+        float detail = Mathf.PerlinNoise(x * 0.006f + 21f, z * 0.006f + 33f);
+
+        float h = inland * (14f + hills * 42f + mid * 14f + detail * 2.5f);
+
+        // 北部山地（Stalber / Prison 一带）
+        float mtn = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(x, z), new Vector2(4580f, 6900f)) / 1200f);
+        h += mtn * mtn * (70f + hills * 70f);
+        float prisonHill = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(x, z), new Vector2(5400f, 6480f)) / 700f);
+        h += prisonHill * prisonHill * 40f;
+
+        // 采石场下切
+        float quarry = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(x, z), new Vector2(2600f, 2480f)) / 260f);
+        h -= quarry * quarry * 34f * inland;
+
+        if (land < 0f) h = Mathf.Lerp(h, -32f, Mathf.Clamp01(-land / 0.10f));
+        else h = Mathf.Lerp(-6f, h, Mathf.Clamp01(land / 0.05f));
+
         return h;
     }
 
@@ -198,10 +267,10 @@ public class ErangelGenerator : MonoBehaviour
             var line = roads[r];
             for (int i = 0; i < line.Length - 1; i++)
             {
-                float minX = Mathf.Min(line[i].x, line[i + 1].x) - 30f;
-                float maxX = Mathf.Max(line[i].x, line[i + 1].x) + 30f;
-                float minZ = Mathf.Min(line[i].y, line[i + 1].y) - 30f;
-                float maxZ = Mathf.Max(line[i].y, line[i + 1].y) + 30f;
+                float minX = Mathf.Min(line[i].x, line[i + 1].x) - 34f;
+                float maxX = Mathf.Max(line[i].x, line[i + 1].x) + 34f;
+                float minZ = Mathf.Min(line[i].y, line[i + 1].y) - 34f;
+                float maxZ = Mathf.Max(line[i].y, line[i + 1].y) + 34f;
                 if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
                 float d = DistToSegment(new Vector2(x, z), line[i], line[i + 1]);
                 if (d < best) best = d;
@@ -210,10 +279,10 @@ public class ErangelGenerator : MonoBehaviour
         return best;
     }
 
-    // ---------------------------------------------------------------- 地形（分帧）
-    IEnumerator BuildTerrainCo(Action<float, string> report)
+    // ================================================================ 地形
+    IEnumerator BuildTerrainCo(System.Action<float, string> report)
     {
-        if (report != null) report(0.08f, "计算地形高度");
+        if (report != null) report(0.06f, "计算艾伦格地形");
         yield return null;
 
         TerrainData td = new TerrainData();
@@ -230,43 +299,53 @@ public class ErangelGenerator : MonoBehaviour
         {
             for (int x = 0; x < hRes; x++)
             {
-                float wx = x * step;
-                float wz = y * step;
-                float h = HeightAt(wx, wz);
+                float wx = x * step, wz = y * step;
+                float h = HeightBase(wx, wz);
 
                 float rd = RiverDepth(wx, wz);
-                if (rd < 55f)
+                if (rd < 46f)
                 {
-                    float k = 1f - Mathf.Clamp01(rd / 55f);
-                    h = Mathf.Lerp(h, -8f, k * k);
+                    float k = 1f - Mathf.Clamp01(rd / 46f);
+                    h = Mathf.Lerp(h, SeaLevel - 3.5f, k * k);
+                }
+
+                for (int s = 0; s < sites.Length; s++)
+                {
+                    float d = Vector2.Distance(new Vector2(wx, wz), new Vector2(sites[s].X, sites[s].Z));
+                    float r = sites[s].Radius + 70f;
+                    if (d < r)
+                    {
+                        float k = 1f - Mathf.Clamp01(d / r);
+                        h = Mathf.Lerp(h, sites[s].Base, k * 0.92f);
+                    }
                 }
 
                 float dist = RoadDistance(wx, wz);
                 roadMap[x, y] = dist;
-                if (dist < 26f)
+                if (dist < 30f)
                 {
-                    float k = 1f - Mathf.Clamp01(dist / 26f);
-                    h = Mathf.Lerp(h, Mathf.Min(h, 60f), k * 0.6f);
+                    float k = 1f - Mathf.Clamp01(dist / 30f);
+                    h = Mathf.Lerp(h, Mathf.Max(h, SeaLevel + 6f), k * 0.65f);
                 }
+
                 heightCache[x, y] = h;
             }
             if ((y & 31) == 0)
             {
-                if (report != null) report(0.08f + 0.22f * (y / (float)hRes), "计算地形高度 " + Mathf.RoundToInt(100f * y / hRes) + "%");
+                if (report != null) report(0.06f + 0.24f * (y / (float)hRes), "地形高度 " + Mathf.RoundToInt(100f * y / hRes) + "%");
                 yield return null;
             }
         }
 
-        // 公路二次平滑（沿路不起伏）
-        for (int pass = 0; pass < 2; pass++)
+        for (int pass = 0; pass < 3; pass++)
         {
             for (int y = 1; y < hRes - 1; y++)
             {
                 for (int x = 1; x < hRes - 1; x++)
                 {
-                    if (roadMap[x, y] > 16f) continue;
+                    if (roadMap[x, y] > 18f) continue;
                     float avg = (heightCache[x - 1, y] + heightCache[x + 1, y] + heightCache[x, y - 1] + heightCache[x, y + 1]) * 0.25f;
-                    heightCache[x, y] = Mathf.Lerp(heightCache[x, y], avg, 0.5f);
+                    heightCache[x, y] = Mathf.Lerp(heightCache[x, y], avg, 0.55f);
                 }
             }
             yield return null;
@@ -278,22 +357,21 @@ public class ErangelGenerator : MonoBehaviour
                 norm[x, y] = Mathf.Clamp01(heightCache[x, y] / TerrainHeight);
 
         try { td.SetHeights(0, 0, norm); }
-        catch (Exception e) { LastError = "写入高度图失败：" + e.Message; Debug.LogException(e); }
+        catch (System.Exception e) { LastError = "写入高度图失败：" + e.Message; Debug.LogException(e); }
 
-        if (report != null) report(0.34f, "划分草地/公路/沙滩/岩石");
+        if (report != null) report(0.32f, "铺设草地/公路/沙滩");
         yield return null;
 
-        // 地表分层：草地 / 公路土 / 沙滩 / 岩石
-        TerrainLayer[] layers = new TerrainLayer[4];
         try
         {
-            layers[0] = MakeLayer(Tex(grassMat, new Color(0.33f, 0.40f, 0.20f)), 9f);
-            layers[1] = MakeLayer(Tex(roadMat, new Color(0.42f, 0.38f, 0.30f)), 7f);
-            layers[2] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.78f, 0.72f, 0.55f), 0.2f), 8f);
-            layers[3] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.48f, 0.47f, 0.45f), 0.25f), 12f);
+            TerrainLayer[] layers = new TerrainLayer[4];
+            layers[0] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.36f, 0.43f, 0.24f), 0.35f), 11f);
+            layers[1] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.26f, 0.25f, 0.24f), 0.2f), 9f);
+            layers[2] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.80f, 0.75f, 0.60f), 0.18f), 9f);
+            layers[3] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.46f, 0.45f, 0.43f), 0.28f), 13f);
             td.terrainLayers = layers;
         }
-        catch (Exception e) { LastError = "地表材质失败：" + e.Message; Debug.LogException(e); }
+        catch (System.Exception e) { LastError = "地表材质失败：" + e.Message; Debug.LogException(e); }
 
         float aStep = MapSize / (aRes - 1);
         float[,,] splat = new float[aRes, aRes, 4];
@@ -305,12 +383,12 @@ public class ErangelGenerator : MonoBehaviour
                 float h = SampleHeightRaw(wx, wz);
                 float slope = SampleSlope(wx, wz);
 
-                float sand = 1f - Mathf.InverseLerp(0.5f, 3.2f, h);
-                float rock = Mathf.Max(Mathf.InverseLerp(0.55f, 1.2f, slope), Mathf.InverseLerp(110f, 165f, h));
-                float road = 1f - Mathf.InverseLerp(7f, 15f, SampleRoadDist(wx, wz));
+                float sand = 1f - Mathf.InverseLerp(SeaLevel + 1.2f, SeaLevel + 4.5f, h);
+                float rock = Mathf.Max(Mathf.InverseLerp(0.62f, 1.25f, slope), Mathf.InverseLerp(120f, 175f, h));
+                float road = 1f - Mathf.InverseLerp(9f, 18f, SampleRoadDist(wx, wz));
                 float grass = 1f;
 
-                grass = Mathf.Max(0.02f, grass - sand - rock - road);
+                grass = Mathf.Max(0.03f, grass - sand - rock - road);
                 float sum = grass + sand + rock + road + 0.001f;
                 splat[y, x, 0] = grass / sum;
                 splat[y, x, 1] = road / sum;
@@ -319,20 +397,20 @@ public class ErangelGenerator : MonoBehaviour
             }
             if ((y & 63) == 0)
             {
-                if (report != null) report(0.34f + 0.30f * (y / (float)aRes), "铺地表 " + Mathf.RoundToInt(100f * y / aRes) + "%");
+                if (report != null) report(0.32f + 0.34f * (y / (float)aRes), "铺地表 " + Mathf.RoundToInt(100f * y / aRes) + "%");
                 yield return null;
             }
         }
 
         try { td.SetAlphamaps(0, 0, splat); }
-        catch (Exception e) { LastError = "写入地表分层失败：" + e.Message; Debug.LogException(e); }
+        catch (System.Exception e) { LastError = "写入地表分层失败：" + e.Message; Debug.LogException(e); }
 
-        if (report != null) report(0.66f, "创建地形对象");
+        if (report != null) report(0.68f, "创建地形");
         yield return null;
 
         GameObject go = null;
         try { go = Terrain.CreateTerrainGameObject(td); }
-        catch (Exception e) { LastError = "创建地形失败：" + e.Message; Debug.LogException(e); }
+        catch (System.Exception e) { LastError = "创建地形失败：" + e.Message; Debug.LogException(e); }
 
         if (go != null)
         {
@@ -341,11 +419,10 @@ public class ErangelGenerator : MonoBehaviour
             Terrain = go.GetComponent<Terrain>();
             if (Terrain != null)
             {
-                Terrain.heightmapPixelError = 26f;
+                Terrain.heightmapPixelError = 24f;
                 Terrain.drawInstanced = true;
                 Terrain.castShadows = false;
                 Terrain.drawTreesAndFoliage = false;
-                Terrain.treeDistance = 0f;
             }
             var col = go.GetComponent<TerrainCollider>();
             if (col != null) col.enabled = true;
@@ -365,7 +442,7 @@ public class ErangelGenerator : MonoBehaviour
         l.diffuseTexture = tex;
         l.tileSize = new Vector2(tile, tile);
         l.metallic = 0f;
-        l.smoothness = 0.08f;
+        l.smoothness = 0.05f;
         return l;
     }
 
@@ -401,55 +478,106 @@ public class ErangelGenerator : MonoBehaviour
         return 0f;
     }
 
-    // ---------------------------------------------------------------- 海水
+    // ================================================================ 海面
     void BuildWater()
     {
         var plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
         plane.name = "Sea";
         var col = plane.GetComponent<Collider>();
         if (col != null) Destroy(col);
-        plane.transform.position = new Vector3(MapSize * 0.5f, -1.5f, MapSize * 0.5f);
-        plane.transform.localScale = new Vector3(MapSize / 10f * 1.6f, 1f, MapSize / 10f * 1.6f);
+        plane.transform.position = new Vector3(MapSize * 0.5f, SeaLevel, MapSize * 0.5f);
+        plane.transform.localScale = new Vector3(MapSize / 10f * 1.3f, 1f, MapSize / 10f * 1.3f);
         var mr = plane.GetComponent<MeshRenderer>();
         if (mr != null && waterMat != null) mr.sharedMaterial = waterMat;
     }
 
-    // ---------------------------------------------------------------- 树林（分帧）
-    IEnumerator PlaceTreesCo(Action<float, string> report)
+    // ================================================================ 跨海大桥
+    IEnumerator BuildBridges(System.Action<float, string> report)
     {
-        if (report != null) report(0.84f, "撒树林");
+        if (report != null) report(0.76f, "架设跨海大桥");
         yield return null;
+        try
+        {
+            Bridge(5700f, 1600f, 2100f, 14f);   // 东桥：Mylta → 军事基地岛
+            Bridge(3400f, 1480f, 1980f, 14f);   // 西桥：Ferry Pier → 军事基地岛
+        }
+        catch (System.Exception e) { LastError = "大桥失败：" + e.Message; Debug.LogException(e); }
+    }
+
+    void Bridge(float x, float z0, float z1, float width)
+    {
+        var b = GetBatch(x, (z0 + z1) * 0.5f);
+        float deckY = SeaLevel + 6.5f;
+        float len = Mathf.Abs(z1 - z0);
+        float cz = (z0 + z1) * 0.5f;
+
+        b.Add(concreteMat, new Vector3(x, deckY, cz), new Vector3(width, 0.6f, len), Quaternion.identity);
+        b.Add(metalMat, new Vector3(x - width * 0.5f, deckY + 0.7f, cz), new Vector3(0.3f, 1.1f, len), Quaternion.identity);
+        b.Add(metalMat, new Vector3(x + width * 0.5f, deckY + 0.7f, cz), new Vector3(0.3f, 1.1f, len), Quaternion.identity);
+
+        int piers = Mathf.Max(2, Mathf.RoundToInt(len / 55f));
+        for (int i = 0; i <= piers; i++)
+        {
+            float pz = z0 + (z1 - z0) * (i / (float)piers);
+            b.Add(concreteMat, new Vector3(x, deckY * 0.5f - 1f, pz), new Vector3(width * 0.7f, deckY + 2f, 3.2f), Quaternion.identity);
+        }
+        b.Add(concreteMat, new Vector3(x, deckY - 1.2f, z0 + 14f), new Vector3(width, 0.6f, 32f), Quaternion.Euler(-6f, 0f, 0f));
+        b.Add(concreteMat, new Vector3(x, deckY - 1.2f, z1 - 14f), new Vector3(width, 0.6f, 32f), Quaternion.Euler(6f, 0f, 0f));
+    }
+
+    // ================================================================ 树林
+    IEnumerator PlaceTreesCo(System.Action<float, string> report)
+    {
+        if (report != null) report(0.78f, "种植树林");
+        yield return null;
+
+        Vector2[] forests =
+        {
+            new Vector2(2600f, 6300f), new Vector2(3500f, 6100f), new Vector2(4300f, 6600f),
+            new Vector2(5600f, 6900f), new Vector2(6900f, 4600f), new Vector2(6400f, 6000f),
+            new Vector2(2700f, 3300f), new Vector2(4200f, 2700f), new Vector2(5200f, 3400f),
+            new Vector2(1500f, 4000f), new Vector2(2100f, 5200f), new Vector2(3600f, 4700f),
+            new Vector2(4900f, 5500f), new Vector2(5800f, 4300f)
+        };
 
         var byChunk = new Dictionary<Vector2Int, List<Vector3>>();
         int placed = 0;
-        for (int i = 0; i < 14000 && placed < 2200; i++)
+        for (int i = 0; i < 26000 && placed < 3000; i++)
         {
-            float x = UnityEngine.Random.Range(600f, MapSize - 600f);
-            float z = UnityEngine.Random.Range(600f, MapSize - 600f);
-            float h = SampleHeightRaw(x, z);
-            if (h < 4f || h > 125f) continue;
-            if (SampleSlope(x, z) > 0.5f) continue;
-            if (RoadDistance(x, z) < 9f) continue;
-
-            bool nearPoi = false;
-            for (int p = 0; p < PoiPositions.Length; p++)
+            float x, z;
+            if (UnityEngine.Random.value < 0.78f)
             {
-                if (Vector2.Distance(new Vector2(x, z), new Vector2(PoiPositions[p].x, PoiPositions[p].z)) < 135f)
-                {
-                    nearPoi = true;
-                    break;
-                }
+                Vector2 f = forests[UnityEngine.Random.Range(0, forests.Length)];
+                x = f.x + (UnityEngine.Random.value - 0.5f) * 1300f;
+                z = f.y + (UnityEngine.Random.value - 0.5f) * 1300f;
             }
-            if (nearPoi) continue;
+            else
+            {
+                x = UnityEngine.Random.Range(600f, MapSize - 600f);
+                z = UnityEngine.Random.Range(600f, MapSize - 600f);
+            }
+            if (x < 300f || x > MapSize - 300f || z < 300f || z > MapSize - 300f) continue;
 
-            Vector2Int key = new Vector2Int((int)(x / ChunkSize), (int)(z / ChunkSize));
+            float h = SampleHeightRaw(x, z);
+            if (h < SeaLevel + 2.5f || h > 150f) continue;
+            if (SampleSlope(x, z) > 0.55f) continue;
+            if (RoadDistance(x, z) < 12f) continue;
+
+            bool nearSite = false;
+            for (int s = 0; s < sites.Length; s++)
+            {
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(sites[s].X, sites[s].Z)) < sites[s].Radius + 24f) { nearSite = true; break; }
+            }
+            if (nearSite) continue;
+
+            var key = new Vector2Int((int)(x / 1000f), (int)(z / 1000f));
             if (!byChunk.ContainsKey(key)) byChunk[key] = new List<Vector3>();
             byChunk[key].Add(new Vector3(x, h, z));
             placed++;
 
-            if ((i & 1023) == 0)
+            if ((i & 2047) == 0)
             {
-                if (report != null) report(0.84f + 0.04f * (i / 14000f), "撒树林 " + placed + " 棵");
+                if (report != null) report(0.78f + 0.05f * (placed / 3000f), "种植树林 " + placed + " 棵");
                 yield return null;
             }
         }
@@ -461,122 +589,105 @@ public class ErangelGenerator : MonoBehaviour
                 var parts = new List<CombineInstance>();
                 foreach (var p in kv.Value)
                 {
-                    float s = UnityEngine.Random.Range(0.8f, 1.5f);
-                    parts.Add(MeshUtils.Box(p + new Vector3(0, 3.0f * s, 0), new Vector3(0.55f * s, 6f * s, 0.55f * s), Quaternion.identity));
-                    parts.Add(MeshUtils.Box(p + new Vector3(0, 7.4f * s, 0), new Vector3(4.6f * s, 4.2f * s, 4.6f * s), Quaternion.Euler(0, 45f * s, 0)));
-                    parts.Add(MeshUtils.Box(p + new Vector3(0, 10.6f * s, 0), new Vector3(2.8f * s, 3.2f * s, 2.8f * s), Quaternion.Euler(0, 45f * s, 0)));
+                    float s = UnityEngine.Random.Range(0.9f, 1.7f);
+                    parts.Add(MeshUtils.Box(p + new Vector3(0f, 3.2f * s, 0f), new Vector3(0.5f * s, 6.4f * s, 0.5f * s), Quaternion.identity));
+                    parts.Add(MeshUtils.Box(p + new Vector3(0f, 8f * s, 0f), new Vector3(5.2f * s, 5.2f * s, 5.2f * s), Quaternion.Euler(0f, 45f * s, 0f)));
+                    parts.Add(MeshUtils.Box(p + new Vector3(0f, 11.4f * s, 0f), new Vector3(3.2f * s, 3.4f * s, 3.2f * s), Quaternion.Euler(0f, 45f * s, 0f)));
                 }
                 if (parts.Count == 0) continue;
 
                 var go = new GameObject("Trees_" + kv.Key.x + "_" + kv.Key.y);
-                go.transform.SetParent(GetChunk(kv.Key), true);
+                go.transform.SetParent(ChunksRoot, true);
                 var mf = go.AddComponent<MeshFilter>();
-                mf.sharedMesh = MeshUtils.Merge(parts, "tree_chunk");
+                mf.sharedMesh = MeshUtils.Merge(parts, "trees");
                 var mr = go.AddComponent<MeshRenderer>();
-                if (treeMat != null) mr.sharedMaterial = treeMat;
+                if (treeLeafMat != null) mr.sharedMaterial = treeLeafMat;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            catch (Exception e)
-            {
-                LastError = "树林合并失败：" + e.Message;
-                Debug.LogException(e);
-            }
+            catch (System.Exception e) { LastError = "树林合并失败：" + e.Message; Debug.LogException(e); }
             yield return null;
         }
     }
 
-    Transform GetChunk(Vector2Int key)
+    // ================================================================ 据点建筑
+    IEnumerator BuildTownsCo(System.Action<float, string> report)
     {
-        if (ChunksRoot == null)
-        {
-            var cr = new GameObject("Chunks");
-            ChunksRoot = cr.transform;
-        }
-        if (chunks.ContainsKey(key)) return chunks[key];
-        var go = new GameObject("Chunk_" + key.x + "_" + key.y);
-        go.transform.SetParent(ChunksRoot, false);
-        go.transform.position = Vector3.zero;
-        chunks[key] = go.transform;
-        return go.transform;
-    }
+        TownBuilder.Wall = concreteMat;
+        TownBuilder.Roof = roofMat;
+        TownBuilder.Metal = metalMat;
+        TownBuilder.Wood = woodMat;
+        TownBuilder.Ground = SampleHeightRaw;
+        TownBuilder.ChunkAt = GetBatch;
+        TownBuilder.Loot = LootPoints;
 
-    // ---------------------------------------------------------------- 据点建筑（分帧）
-    IEnumerator PlacePoiBuildingsCo(Action<float, string> report)
-    {
-        for (int p = 0; p < PoiPositions.Length; p++)
+        for (int i = 0; i < sites.Length; i++)
         {
-            if (report != null) report(0.90f + 0.09f * (p / (float)PoiPositions.Length), "建设据点 " + PoiNames[p]);
+            if (report != null) report(0.85f + 0.13f * (i / (float)sites.Length), "建造 " + sites[i].Name);
             yield return null;
-
-            try { BuildPoi(p); }
-            catch (Exception e)
+            try
             {
-                LastError = PoiNames[p] + " 建造失败：" + e.Message;
+                var s = sites[i];
+                if (s.Style <= 4) TownBuilder.Town(s.X, s.Z, s.Radius, s.Count, s.Style);
+                else TownBuilder.Compound(s.X, s.Z, s.Radius, s.Style);
+            }
+            catch (System.Exception e)
+            {
+                LastError = sites[i].Name + " 建造失败：" + e.Message;
                 Debug.LogException(e);
             }
         }
-        Debug.Log("[COVEPVP] 战利品点位 " + LootPoints.Count + " 个");
+        Debug.Log("[COVEPVP] 据点 " + sites.Length + " 个，战利品点 " + LootPoints.Count + " 个");
     }
 
-    void BuildPoi(int p)
+    TownBuilder.Batch GetBatch(float x, float z)
     {
-        var center = new Vector2(PoiPositions[p].x, PoiPositions[p].z);
-        var used = new List<Vector2>();
-        int count = p == 7 ? 16 : 12;
-
-        for (int b = 0; b < count * 3 && used.Count < count; b++)
+        var key = new Vector2Int((int)(x / 1000f), (int)(z / 1000f));
+        TownBuilder.Batch b;
+        if (!batches.TryGetValue(key, out b))
         {
-            float ang = UnityEngine.Random.value * Mathf.PI * 2f;
-            float rad = UnityEngine.Random.Range(12f, 165f);
-            Vector2 pos2 = center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * rad;
+            b = new TownBuilder.Batch();
+            var go = new GameObject("Chunk_" + key.x + "_" + key.y);
+            go.transform.SetParent(ChunksRoot, false);
+            b.Root = go.transform;
+            batches[key] = b;
+        }
+        return b;
+    }
 
-            bool overlap = false;
-            foreach (var u in used) if (Vector2.Distance(u, pos2) < 26f) overlap = true;
-            if (overlap) continue;
-
-            float h = SampleHeightRaw(pos2.x, pos2.y);
-            if (h < 2.5f) continue;
-
-            used.Add(pos2);
-            Vector3 pos = new Vector3(pos2.x, h, pos2.y);
-            float yaw = Mathf.Round(UnityEngine.Random.Range(0f, 360f) / 90f) * 90f;
-
-            float w = UnityEngine.Random.Range(8f, 12f);
-            float d = UnityEngine.Random.Range(8f, 12f);
-            int floors = p == 7 ? 1 : (UnityEngine.Random.value < 0.35f ? 2 : 1);
-
-            var key = new Vector2Int((int)(pos.x / ChunkSize), (int)(pos.z / ChunkSize));
-            GameObject bgo = BuildingBuilder.BuildHouse(
-                pos, yaw, floors, w, d, concreteMat, GetChunk(key), LootPoints);
-            if (bgo != null) bgo.name = PoiNames[p] + "_House_" + used.Count;
-
-            // 建筑外掩体：木箱 / 集装箱
-            for (int c = 0; c < 4; c++)
+    void FlushChunks()
+    {
+        foreach (var kv in batches)
+        {
+            var root = kv.Value.Root;
+            if (root == null) continue;
+            foreach (var g in kv.Value.Groups)
             {
-                float ca = UnityEngine.Random.value * Mathf.PI * 2f;
-                Vector2 cp = pos2 + new Vector2(Mathf.Cos(ca), Mathf.Sin(ca)) * UnityEngine.Random.Range(9f, 18f);
-                float ch = SampleHeightRaw(cp.x, cp.y);
-                if (ch < 2f) continue;
-                var crate = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                crate.name = "Crate";
-                var size = new Vector3(UnityEngine.Random.Range(1.2f, 2.4f), UnityEngine.Random.Range(1.0f, 1.7f), UnityEngine.Random.Range(1.2f, 2.4f));
-                crate.transform.position = new Vector3(cp.x, ch + size.y * 0.5f, cp.y);
-                crate.transform.rotation = Quaternion.Euler(0, UnityEngine.Random.Range(0f, 360f), 0);
-                crate.transform.localScale = size;
-                crate.transform.SetParent(GetChunk(key), true);
-                var cmr = crate.GetComponent<MeshRenderer>();
-                if (cmr != null && crateMat != null) cmr.sharedMaterial = crateMat;
-                LootPoints.Add(new Vector3(cp.x, ch + 1.0f, cp.y));
+                if (g.Value == null || g.Value.Count == 0) continue;
+                try
+                {
+                    var child = new GameObject("geo");
+                    child.transform.SetParent(root, false);
+                    var mf = child.AddComponent<MeshFilter>();
+                    var mesh = MeshUtils.Merge(g.Value, "chunk_geo");
+                    mf.sharedMesh = mesh;
+                    var mr = child.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = g.Key;
+                    var mc = child.AddComponent<MeshCollider>();
+                    mc.sharedMesh = mesh;
+                    mc.convex = false;
+                }
+                catch (System.Exception e) { LastError = "区块合并失败：" + e.Message; Debug.LogException(e); }
             }
         }
+        batches.Clear();
     }
 }
 
-/// <summary>按玩家位置按需激活 / 关闭 1000m 区块，控制 draw call 与内存。</summary>
+/// <summary>按玩家位置按需激活 / 关闭 1000m 区块。</summary>
 public class ChunkCuller : MonoBehaviour
 {
     public Transform Target;
-    public float Radius = 1250f;
+    public float Radius = 1600f;
     Transform root;
     float timer;
 
@@ -591,15 +702,14 @@ public class ChunkCuller : MonoBehaviour
         if (Target == null || root == null) return;
         timer -= Time.deltaTime;
         if (timer > 0f) return;
-        timer = 0.6f;
+        timer = 0.7f;
 
         Vector3 p = Target.position;
         for (int i = 0; i < root.childCount; i++)
         {
             Transform c = root.GetChild(i);
             float cx = 0f, cz = 0f;
-            string n = c.name;
-            string[] sp = n.Split('_');
+            string[] sp = c.name.Split('_');
             if (sp.Length >= 3)
             {
                 float.TryParse(sp[1], out cx);
