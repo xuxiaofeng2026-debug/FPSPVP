@@ -485,4 +485,23 @@ public class PlayerFPS : MonoBehaviour
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
+
+    /// <summary>联机重生：不清场景，就地复活到指定出生点并恢复满血满甲。</summary>
+    public void RespawnInPlace(Vector3 spawn)
+    {
+        Dead = false;
+        Health = MaxHealth;
+        Armor = 0f;
+        Landed = true;
+        ChuteOpen = false;
+        Mode = State.Ground;
+        if (cc != null) cc.enabled = true;
+        transform.position = spawn;
+        if (cc != null) cc.Move(Vector3.zero);
+        vy = 0f;
+        airVel = Vector3.zero;
+        FireHeld = AimHeld = false;
+        JumpQueued = ReloadRequested = SwapRequested = false;
+        if (Weapon != null) Weapon.ResetAmmo();
+    }
 }

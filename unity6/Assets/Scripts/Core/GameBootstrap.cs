@@ -60,20 +60,23 @@ public class GameBootstrap : MonoBehaviour
         catch (Exception e) { BootDiag.Error("设置存档", e); }
 
         // 1.5 高清资源包（APK 之外的素材）：命中缓存直接加载，否则下载；失败静默回退内置贴图
-        try
+        IEnumerator pack = null;
+        try { pack = AssetPack.Ensure(); }
+        catch (Exception e) { BootDiag.Error("资源包", e); }
+
+        if (pack != null)
         {
-            var pack = AssetPack.Ensure();
             while (true)
             {
                 bool moved;
-                try { moved = pack.MoveNext(); } catch (Exception e) { Debug.LogWarning("[COVEPVP] 资源包: " + e.Message); break; }
+                try { moved = pack.MoveNext(); }
+                catch (Exception e) { Debug.LogWarning("[COVEPVP] 资源包: " + e.Message); break; }
                 BootDiag.Step(AssetPack.Status, 0.02f + AssetPack.Progress * 0.04f);
                 if (!moved) break;
                 yield return pack.Current;
             }
             BootDiag.Step(AssetPack.Ready ? "资源包已就绪" : "使用内置贴图", 0.07f);
         }
-        catch (Exception e) { BootDiag.Error("资源包", e); }
 
         // 2. 世界（分帧生成，失败则退化为平地，保证还能玩）
         World = GetComponent<ErangelGenerator>();

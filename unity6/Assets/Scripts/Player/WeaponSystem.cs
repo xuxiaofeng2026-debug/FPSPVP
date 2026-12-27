@@ -477,4 +477,15 @@ public class WeaponSystem : MonoBehaviour
         reloading = false;
         if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
     }
+
+    /// <summary>重生时重置到第一把枪并补满弹药。</summary>
+    public void ResetAmmo()
+    {
+        Current = 0;
+        InMag = Guns[0].Mag;
+        Reserve = Guns[0].ReserveMax;
+        reloading = false;
+        reloadAnim = 0f;
+        if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
+    }
 }
