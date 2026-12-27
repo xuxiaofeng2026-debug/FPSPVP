@@ -11,6 +11,19 @@ public static class BuildAndroid
         COVEPVPSetup.EnsureScene();
         COVEPVPSetup.ApplyAndroidSettings();
 
+        // 出包前强制指定 64 位架构（Unity 6 安卓只支持 ARM64）
+        try
+        {
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            Debug.Log("[COVEPVP] targetArchitectures = " + PlayerSettings.Android.targetArchitectures);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("[COVEPVP] 架构设置异常: " + e);
+        }
+
+        EditorUserBuildSettings.buildAppBundle = false;
+
         System.IO.Directory.CreateDirectory("build/Android");
 
         var options = new BuildPlayerOptions
