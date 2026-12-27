@@ -70,6 +70,9 @@ public static class COVEPVPSetup
         try { PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x); }
         catch (System.Exception e) { Debug.LogWarning("[COVEPVP] 脚本后端：" + e.Message); }
 
+        try { PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64; }
+        catch (System.Exception e) { Debug.LogWarning("[COVEPVP] 目标架构：" + e.Message); }
+
         try { PlayerSettings.colorSpace = ColorSpace.Gamma; } catch { }
         try { PlayerSettings.stripEngineCode = true; } catch { }
     }
