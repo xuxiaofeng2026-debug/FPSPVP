@@ -67,6 +67,13 @@ namespace COVEPVP.Net
             GUILayout.Label("网络栈：" + FpsEngineBridge.NetworkStack);
             GUILayout.Space(8f);
 
+            GUILayout.Label("玩法模式：" + (NetConfig.SelectedMode == NetConfig.GameMode.BattleRoyale ? "大逃杀" : "团队死斗"));
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("大逃杀")) NetConfig.SelectedMode = NetConfig.GameMode.BattleRoyale;
+            if (GUILayout.Button("团队死斗")) NetConfig.SelectedMode = NetConfig.GameMode.TeamDeathmatch;
+            GUILayout.EndHorizontal();
+            GUILayout.Space(8f);
+
             GUILayout.Label("房间号：");
             joinInput = GUILayout.TextField(joinInput);
             GUILayout.Space(8f);

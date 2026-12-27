@@ -19,9 +19,40 @@ namespace COVEPVP.Net
 
             if (!IsServer) return;
 
+            if (NetConfig.SelectedMode == NetConfig.GameMode.TeamDeathmatch)
+            {
+                SpawnTdmDirector();
+                SpawnTdmBots();
+                return;
+            }
+
             SpawnZone();
             SpawnAirdropManager();
             SpawnBots();
+        }
+
+        void SpawnTdmDirector()
+        {
+            var go = new GameObject("TeamDeathmatchDirector");
+            go.AddComponent<NetworkObject>();
+            go.AddComponent<TeamDeathmatchDirector>();
+            go.GetComponent<NetworkObject>().Spawn();
+        }
+
+        void SpawnTdmBots()
+        {
+            int total = NetConfig.BotCount;
+            for (int i = 0; i < total; i++)
+            {
+                byte team = i % 2 == 0 ? (byte)0 : (byte)1;
+                var spawns = team == 0 ? NetConfig.TdmRedSpawns : NetConfig.TdmBlueSpawns;
+                Vector3 base = spawns[Random.Range(0, spawns.Length)];
+                Vector2 off = Random.insideUnitCircle * 120f;
+                Vector3 pos = new Vector3(base.x + off.x, 0f, base.z + off.y);
+                var world = FindObjectOfType<ErangelGenerator>();
+                if (world != null) pos.y = world.SampleHeight(pos) + 0.2f;
+                NetBot.Spawn(pos, team);
+            }
         }
 
         void SpawnZone()

@@ -88,6 +88,7 @@ namespace COVEPVP.Net
             RegisterNetworkTemplate<NetLoot>("NetLootTemplate");
             RegisterNetworkTemplate<NetBot>("NetBotTemplate");
             RegisterNetworkTemplate<NetMatchDirector>("NetDirectorTemplate");
+            RegisterNetworkTemplate<TeamDeathmatchDirector>("TdmDirectorTemplate");
         }
 
         void RegisterNetworkTemplate<T>(string name) where T : NetworkBehaviour

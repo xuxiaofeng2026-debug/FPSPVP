@@ -21,6 +21,10 @@ namespace COVEPVP.Net
         public NetworkVariable<byte> NetState = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server); // 0 存活 1 淘汰
 
+        /// <summary>队伍：0 红 / 1 蓝 / 2 未分配（大逃杀不使用）。</summary>
+        public NetworkVariable<byte> NetTeam = new NetworkVariable<byte>(
+            2, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         float speed = 3.4f;
         float thinkTimer;
         float fireTimer;
@@ -30,10 +34,15 @@ namespace COVEPVP.Net
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
-            rig = HumanRig.Build(transform,
-                new Color(Random.Range(0.26f, 0.42f), Random.Range(0.28f, 0.40f), Random.Range(0.20f, 0.30f)),
-                new Color(Random.Range(0.18f, 0.26f), Random.Range(0.19f, 0.27f), Random.Range(0.17f, 0.24f)),
-                Random.value > 0.35f);
+            Color main, dark;
+            if (NetTeam.Value == 0)      // 红队：暗红/棕红
+            { main = new Color(0.55f, 0.22f, 0.18f); dark = new Color(0.30f, 0.13f, 0.12f); }
+            else if (NetTeam.Value == 1)  // 蓝队：藏蓝
+            { main = new Color(0.18f, 0.28f, 0.55f); dark = new Color(0.12f, 0.17f, 0.32f); }
+            else                          // 大逃杀：随机绿灰
+            { main = new Color(Random.Range(0.26f, 0.42f), Random.Range(0.28f, 0.40f), Random.Range(0.20f, 0.30f));
+              dark = new Color(Random.Range(0.18f, 0.26f), Random.Range(0.19f, 0.27f), Random.Range(0.17f, 0.24f)); }
+            rig = HumanRig.Build(transform, main, dark, Random.value > 0.35f);
             NetPosition.Value = transform.position;
             PickDestination();
         }
@@ -99,6 +108,9 @@ namespace COVEPVP.Net
             foreach (var p in players)
             {
                 if (p == null || p.IsDead) continue;
+                // 团队死斗：不找同队玩家。
+                if (NetConfig.SelectedMode == NetConfig.GameMode.TeamDeathmatch
+                    && NetTeam.Value != 2 && p.NetTeam.Value == NetTeam.Value) continue;
                 float d = Vector3.Distance(transform.position, p.transform.position);
                 if (d < dist) { dist = d; best = p; }
             }
@@ -134,13 +146,17 @@ namespace COVEPVP.Net
             }
         }
 
-        /// <summary>服务器侧在随机据点周围生成 Bot。</summary>
-        public static NetBot Spawn(Vector3 pos)
+        /// <summary>服务器侧在随机据点周围生成 Bot（大逃杀，无队伍）。</summary>
+        public static NetBot Spawn(Vector3 pos) => Spawn(pos, 2);
+
+        /// <summary>服务器侧在指定队伍出生点生成 Bot（团队死斗分队）。</summary>
+        public static NetBot Spawn(Vector3 pos, byte team)
         {
             var go = new GameObject("NetBot");
             go.transform.position = pos;
             go.AddComponent<NetworkObject>();
             var bot = go.AddComponent<NetBot>();
+            bot.NetTeam.Value = team;
             bot.NetworkObject.Spawn();
             return bot;
         }

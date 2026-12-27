@@ -486,4 +486,22 @@ public class PlayerFPS : MonoBehaviour
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
+
+    /// <summary>TDM 就地重生：重置血甲/状态/位置，不重载场景。由服务器重生 RPC 触发。</summary>
+    public void RespawnInPlace(Vector3 spawn)
+    {
+        Health = MaxHealth;
+        Armor = 0f;
+        Dead = false;
+        Mode = State.Ground;
+        Landed = true;
+        ChuteOpen = false;
+        Altitude = 0f;
+        vy = 0f;
+        transform.position = spawn;
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        if (cc != null) cc.enabled = true;
+        if (Body != null) Body.SetVisible(true);
+        if (Weapon != null) Weapon.ResetAmmo();
+    }
 }

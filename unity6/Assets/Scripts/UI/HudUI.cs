@@ -229,7 +229,7 @@ public class HudUI : MonoBehaviour
     // ---------------------------------------------------------------- 更新
     void Update()
     {
-        if (Player == null || BR == null) return;
+        if (Player == null) return;
 
         if (Mobile) HandleTouches();
         else if (!Player.Dead) Player.FireHeld = Input.GetMouseButton(0);
@@ -322,8 +322,20 @@ public class HudUI : MonoBehaviour
     {
         if (healthFill != null) healthFill.fillAmount = Mathf.Clamp01(Player.Health / Player.MaxHealth);
         if (armorFill != null) armorFill.fillAmount = Mathf.Clamp01(Player.Armor / 100f);
-        if (aliveText != null) aliveText.text = "存活 " + (BR.AliveBots + 1);
-        if (phaseText != null) phaseText.text = BR.PhaseText + " · 圈半径 " + Mathf.RoundToInt(BR.CircleRadius) + "m";
+
+        var tdm = COVEPVP.Net.NetConfig.SelectedMode == COVEPVP.Net.NetConfig.GameMode.TeamDeathmatch;
+        var director = COVEPVP.Net.TeamDeathmatchDirector.Instance;
+        if (tdm && director != null)
+        {
+            if (phaseText != null) phaseText.text = "红 " + director.RedScore.Value + " : " + director.BlueScore.Value + " 蓝 · 剩余 " + Mathf.CeilToInt(director.TimeLeft.Value) + "s";
+            if (aliveText != null) aliveText.text = director.Result.Value == 0 ? "团队死斗" : TdmResultText(director.Result.Value);
+        }
+        else if (BR != null)
+        {
+            if (aliveText != null) aliveText.text = "存活 " + (BR.AliveBots + 1);
+            if (phaseText != null) phaseText.text = BR.PhaseText + " · 圈半径 " + Mathf.RoundToInt(BR.CircleRadius) + "m";
+        }
+
         if (killText != null) killText.text = "击杀 " + Player.Kills;
         if (healthNum != null) healthNum.text = Mathf.RoundToInt(Player.Health).ToString();
         if (stateText != null)
@@ -339,6 +351,17 @@ public class HudUI : MonoBehaviour
             compassText.text = dir + "  " + Mathf.RoundToInt(y) + "°";
         }
         SyncWeapon(Player.Weapon);
+    }
+
+    static string TdmResultText(byte result)
+    {
+        switch (result)
+        {
+            case 1: return "红队胜利";
+            case 2: return "蓝队胜利";
+            case 3: return "平局";
+            default: return "团队死斗";
+        }
     }
 
     public void SyncWeapon(WeaponSystem w)

@@ -32,6 +32,10 @@ namespace COVEPVP.Net
         public NetworkVariable<int> NetKills = new NetworkVariable<int>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        /// <summary>队伍：0 红队 / 1 蓝队 / 2 未分配（大逃杀模式不使用）。</summary>
+        public NetworkVariable<byte> NetTeam = new NetworkVariable<byte>(
+            2, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         /// <summary>0 运输机 / 1 自由落体 / 2 伞降 / 3 地面 / 4 倒地淘汰。</summary>
         public NetworkVariable<byte> NetState = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -49,6 +53,14 @@ namespace COVEPVP.Net
         public int Health => NetHealth.Value;
         public int Armor => NetArmor.Value;
         public int Kills => NetKills.Value;
+        public bool IsTeamAssigned => NetTeam.Value != 2;
+
+        /// <summary>是否与目标同队（未分配队伍时不视为同队）。</summary>
+        public bool SameTeam(NetPlayer other)
+        {
+            if (other == null) return false;
+            return NetTeam.Value != 2 && NetTeam.Value == other.NetTeam.Value;
+        }
 
         public override void OnNetworkSpawn()
         {
@@ -58,6 +70,9 @@ namespace COVEPVP.Net
             if (LocalCtrl != null) LocalCtrl.IsRemote = !IsOwner;
 
             if (IsOwner) Local = this;
+
+            if (IsServer && NetConfig.SelectedMode == NetConfig.GameMode.TeamDeathmatch)
+                TeamDeathmatchDirector.Instance?.AssignPlayer(this);
 
             if (IsServer)
             {
@@ -151,8 +166,13 @@ namespace COVEPVP.Net
                 var target = hit.collider.GetComponentInParent<NetPlayer>();
                 if (target != null && !target.IsDead && target != this)
                 {
-                    float dmg = CombatAuthoritative.DamageForWeapon(weaponId);
-                    target.ApplyDamageServer(dmg, this);
+                    // 团队死斗：友方不可伤；大逃杀不做队伍判定。
+                    bool friendly = NetConfig.SelectedMode == NetConfig.GameMode.TeamDeathmatch && SameTeam(target);
+                    if (!friendly)
+                    {
+                        float dmg = CombatAuthoritative.DamageForWeapon(weaponId);
+                        target.ApplyDamageServer(dmg, this);
+                    }
                 }
             }
 
@@ -210,6 +230,8 @@ namespace COVEPVP.Net
         public void ApplyDamageServer(float amount, NetPlayer killer)
         {
             if (!IsServer || IsDead) return;
+            // 团队死斗：防御性同队拦截（命中阶段已过滤，此处兜底）。
+            if (NetConfig.SelectedMode == NetConfig.GameMode.TeamDeathmatch && SameTeam(killer)) return;
 
             float remaining = amount;
             if (NetArmor.Value > 0)
@@ -230,7 +252,30 @@ namespace COVEPVP.Net
                     killer.NetKills.Value += 1;
                     BroadcastKillFeedClientRpc(killer.NetNick.Value, NetNick.Value);
                 }
+                // 团队死斗：交由导演计分并排队重生。
+                if (NetConfig.SelectedMode == NetConfig.GameMode.TeamDeathmatch)
+                {
+                    TeamDeathmatchDirector.Instance?.OnPlayerKilled(this, killer);
+                }
             }
+        }
+
+        /// <summary>服务器侧重生（TDM）：重置血甲/状态，传送到指定出生点，并通知本机控制器就地复活。</summary>
+        public void ServerRespawn(Vector3 spawn)
+        {
+            if (!IsServer) return;
+            NetHealth.Value = 100;
+            NetArmor.Value = 0;
+            NetState.Value = 3;
+            NetPosition.Value = spawn;
+            transform.position = spawn;
+            RespawnClientRpc(spawn);
+        }
+
+        [ClientRpc]
+        void RespawnClientRpc(Vector3 spawn)
+        {
+            if (LocalCtrl != null) LocalCtrl.RespawnInPlace(spawn);
         }
 
         /// <summary>服务器侧回复甲/血数值（拾取后调用）。</summary>
