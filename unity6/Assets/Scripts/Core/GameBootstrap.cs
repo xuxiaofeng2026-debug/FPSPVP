@@ -38,6 +38,8 @@ public class GameBootstrap : MonoBehaviour
         }
         catch (Exception e) { Debug.LogWarning("[COVEPVP] 屏幕设置: " + e.Message); }
 
+        try { SettingsStore.Load(); } catch (Exception e) { Debug.LogWarning("[COVEPVP] 设置读取: " + e.Message); }
+
         BootDiag.Create();
         BootDiag.Step("初始化渲染", 0.01f);
 
@@ -97,6 +99,14 @@ public class GameBootstrap : MonoBehaviour
             var playerGO = new GameObject("Player");
             Player = playerGO.AddComponent<PlayerFPS>();
             Player.Init(World);
+            SettingsStore.ApplyTo(Player);
+
+            try
+            {
+                var radar = gameObject.AddComponent<MinimapRadar>();
+                radar.Init(Player.transform);
+            }
+            catch (Exception e) { BootDiag.Error("小地图", e); }
             if (Player.Cam != null)
             {
                 Player.Cam.clearFlags = CameraClearFlags.SolidColor;
