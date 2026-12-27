@@ -207,7 +207,7 @@ public class PlayerFPS : MonoBehaviour
         ChuteOpen = false;
         Landed = false;
         Body.Tick(0f, false, true, dt);
-        Body.HideHead(ThirdPerson ? false : true);
+        Body.SetVisible(false);
 
         // 飞过地图边界强制跳伞
         Vector3 p = transform.position;
@@ -247,7 +247,7 @@ public class PlayerFPS : MonoBehaviour
         transform.rotation = Quaternion.Slerp(transform.rotation, tilt, dt * 2.5f);
 
         Body.Tick(0f, false, false, dt, true, false);
-        Body.HideHead(false);
+        Body.SetVisible(true);
 
         if (Altitude < 235f) OpenChute();
         if (Altitude <= 1.2f) TouchDown();
@@ -278,7 +278,7 @@ public class PlayerFPS : MonoBehaviour
         transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(10f, yaw, 0f), dt * 2f);
 
         Body.Tick(0f, false, false, dt, false, true);
-        Body.HideHead(false);
+        Body.SetVisible(true);
         if (Chute != null) Chute.Tick(airVel, MoveInput.x);
 
         if (Altitude <= 1.3f) TouchDown();
@@ -415,9 +415,8 @@ public class PlayerFPS : MonoBehaviour
 
         if (Weapon != null)
         {
-            Weapon.ViewmodelVisible = viewmodel;
-            Weapon.AimBlend = AimHeld && Mode == State.Ground ? 1f : 0f;
             Weapon.ThirdPerson = ThirdPerson;
+            Weapon.ForceView(viewmodel);
         }
     }
 

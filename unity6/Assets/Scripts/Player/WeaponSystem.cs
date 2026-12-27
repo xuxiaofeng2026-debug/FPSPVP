@@ -281,6 +281,24 @@ public class WeaponSystem : MonoBehaviour
 
     bool fireLatch;
 
+    public void ForceView(bool visible)
+    {
+        ViewmodelVisible = visible;
+        if (viewRoot == null) return;
+        for (int i = 0; i < viewModels.Length; i++)
+        {
+            if (viewModels[i] == null) continue;
+            bool on = visible && !ThirdPerson && i == Current;
+            if (viewModels[i].activeSelf != on) viewModels[i].SetActive(on);
+        }
+        for (int i = 0; i < worldModels.Length; i++)
+        {
+            if (worldModels[i] == null) continue;
+            bool on = ThirdPerson && i == Current;
+            if (worldModels[i].activeSelf != on) worldModels[i].SetActive(on);
+        }
+    }
+
     void AnimateViewmodel(bool aimHeld, float dt)
     {
         if (viewRoot == null) return;
