@@ -43,7 +43,8 @@ public static class Art
         string key = "real_" + name;
         Texture2D t;
         if (texs.TryGetValue(key, out t) && t != null) return t;
-        try { t = Resources.Load<Texture2D>("Tex/" + name); } catch { t = null; }
+        try { t = AssetPack.Tex(name); } catch { t = null; }                       // 资源包里的高清贴图优先
+        if (t == null) { try { t = Resources.Load<Texture2D>("Tex/" + name); } catch { t = null; } }
         if (t != null) texs[key] = t;
         return t;
     }
@@ -234,6 +235,20 @@ public static class Art
         {
             m.mainTexture = t;
             m.mainTextureScale = new Vector2(tile, tile);
+
+            // 法线贴图（资源包提供 <surface>_n 时启用，缺失自动跳过）
+            try
+            {
+                string surf = key.StartsWith("m_") ? key.Substring(2) : key;
+                var nrm = AssetPack.Normal(surf);
+                if (nrm != null && m.HasProperty("_BumpMap"))
+                {
+                    m.SetTexture("_BumpMap", nrm);
+                    m.SetFloat("_BumpScale", 1f);
+                    m.EnableKeyword("_NORMALMAP");
+                }
+            }
+            catch { }
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", gloss);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
             if (m.HasProperty("_Color")) m.color = Color.white;

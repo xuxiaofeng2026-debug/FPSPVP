@@ -223,11 +223,10 @@ public static class WeaponModels
 
     public static GameObject Build(string name, out Transform muzzle, out Transform sight)
     {
-        string n = (name ?? "").ToLowerInvariant();
-        if (n.Contains("ak")) return AKM(out muzzle, out sight);
-        if (n.Contains("kar") || n.Contains("awm") || n.Contains("m24") || n.Contains("m82")) return Kar98(out muzzle, out sight);
-        if (n.Contains("1014") || n.Contains("s686") || n.Contains("shotgun")) return S686(out muzzle, out sight);
-        if (n.Contains("uzi") || n.Contains("deagle") || n.Contains("m9") || n.Contains("pistol")) return UMP(out muzzle, out sight);
+        if (name.Contains("AK")) return AKM(out muzzle, out sight);
+        if (name.Contains("Kar")) return Kar98(out muzzle, out sight);
+        if (name.Contains("UMP")) return UMP(out muzzle, out sight);
+        if (name.Contains("S686")) return S686(out muzzle, out sight);
         return M416(out muzzle, out sight);
     }
 }

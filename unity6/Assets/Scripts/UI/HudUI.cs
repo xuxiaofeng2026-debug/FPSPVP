@@ -16,9 +16,6 @@ public class HudUI : MonoBehaviour
     Text ammoText, weaponNameText, aliveText, phaseText, killText, toastText, chuteText, endTitle, endSub, tipText, healthNum, stateText, compassText;
     Image healthFill, armorFill, hurtFlash, hitMarker;
     RectTransform joyBase, joyKnob, fireRect, jumpRect, reloadRect, swapRect, restartRect, endPanel, aimRect, viewRect, fragRect, smokeRect;
-    RectTransform gearRect, settingsPanel, qLow, qMid, qHigh, volMinus, volPlus, sensMinus, sensPlus, closeSettingsRect;
-    Text settingsTitle, settingsState;
-    bool settingsOpen;
 
     int joyId = -1, fireId = -1, lookId = -1, aimId = -1;
     Vector2 joyOrigin, fireLast, lookLast;
@@ -48,7 +45,6 @@ public class HudUI : MonoBehaviour
         BuildTopBar();
         BuildCrosshair();
         BuildTouchControls();
-        BuildSettingsPanel();
         BuildEndPanel();
 
         SyncWeapon(Player.Weapon);
@@ -214,62 +210,6 @@ public class HudUI : MonoBehaviour
         }
     }
 
-    void BuildSettingsPanel()
-    {
-        // 齿轮入口（右上角）
-        gearRect = Panel("GearBtn", new Color(1f, 1f, 1f, 0.18f), new Vector2(1f, 1f),
-            new Vector2(-250f, -92f), new Vector2(96f, 96f), true).rectTransform;
-        Label("GearText", "设", 34, Color.white, new Vector2(1f, 1f),
-            new Vector2(-250f, -92f), new Vector2(96f, 44f), TextAnchor.MiddleCenter);
-
-        // 设置主面板
-        var panel = Panel("SettingsPanel", new Color(0.08f, 0.08f, 0.10f, 0.92f),
-            new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 560f));
-        settingsPanel = panel.rectTransform;
-
-        settingsTitle = Label("SettingsTitle", "设置", 40, Color.white, new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 210f), new Vector2(400f, 56f), TextAnchor.MiddleCenter, settingsPanel);
-
-        settingsState = Label("SettingsState", "", 26, new Color(1f, 0.9f, 0.6f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 150f), new Vector2(600f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-
-        Label("QualityLabel", "画质", 28, Color.white, new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 88f), new Vector2(160f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-        qLow = Panel("QLow", new Color(0.3f, 0.3f, 0.3f, 0.9f), new Vector2(0.5f, 0.5f),
-            new Vector2(-220f, 30f), new Vector2(150f, 64f), false, settingsPanel).rectTransform;
-        qMid = Panel("QMid", new Color(0.3f, 0.3f, 0.3f, 0.9f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 30f), new Vector2(150f, 64f), false, settingsPanel).rectTransform;
-        qHigh = Panel("QHigh", new Color(0.3f, 0.3f, 0.3f, 0.9f), new Vector2(0.5f, 0.5f),
-            new Vector2(220f, 30f), new Vector2(150f, 64f), false, settingsPanel).rectTransform;
-        Label("QLowText", "低", 28, Color.white, new Vector2(0.5f, 0.5f), new Vector2(-220f, 30f), new Vector2(150f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-        Label("QMidText", "中", 28, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(150f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-        Label("QHighText", "高", 28, Color.white, new Vector2(0.5f, 0.5f), new Vector2(220f, 30f), new Vector2(150f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-
-        volMinus = Panel("VolMinus", new Color(0.3f, 0.3f, 0.3f, 0.9f), new Vector2(0.5f, 0.5f),
-            new Vector2(-220f, -70f), new Vector2(90f, 64f), false, settingsPanel).rectTransform;
-        volPlus = Panel("VolPlus", new Color(0.3f, 0.3f, 0.3f, 0.9f), new Vector2(0.5f, 0.5f),
-            new Vector2(220f, -70f), new Vector2(90f, 64f), false, settingsPanel).rectTransform;
-        Label("VolMinusText", "－", 30, Color.white, new Vector2(0.5f, 0.5f), new Vector2(-220f, -70f), new Vector2(90f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-        Label("VolPlusText", "＋", 30, Color.white, new Vector2(0.5f, 0.5f), new Vector2(220f, -70f), new Vector2(90f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-        Label("VolLabel", "音量", 28, Color.white, new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -70f), new Vector2(160f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-
-        sensMinus = Panel("SensMinus", new Color(0.3f, 0.3f, 0.3f, 0.9f), new Vector2(0.5f, 0.5f),
-            new Vector2(-220f, -170f), new Vector2(90f, 64f), false, settingsPanel).rectTransform;
-        sensPlus = Panel("SensPlus", new Color(0.3f, 0.3f, 0.3f, 0.9f), new Vector2(0.5f, 0.5f),
-            new Vector2(220f, -170f), new Vector2(90f, 64f), false, settingsPanel).rectTransform;
-        Label("SensMinusText", "－", 30, Color.white, new Vector2(0.5f, 0.5f), new Vector2(-220f, -170f), new Vector2(90f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-        Label("SensPlusText", "＋", 30, Color.white, new Vector2(0.5f, 0.5f), new Vector2(220f, -170f), new Vector2(90f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-        Label("SensLabel", "灵敏度", 28, Color.white, new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -170f), new Vector2(160f, 40f), TextAnchor.MiddleCenter, settingsPanel);
-
-        closeSettingsRect = Panel("SettingsClose", new Color(0.95f, 0.75f, 0.2f, 0.95f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -250f), new Vector2(280f, 72f), false, settingsPanel).rectTransform;
-        Label("SettingsCloseText", "关闭", 30, new Color(0.1f, 0.1f, 0.1f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -250f), new Vector2(280f, 44f), TextAnchor.MiddleCenter, settingsPanel);
-        settingsPanel.gameObject.SetActive(false);
-    }
-
     void BuildEndPanel()
     {
         var p = Panel("EndPanel", new Color(0f, 0f, 0f, 0.72f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000f, 2400f));
@@ -289,12 +229,10 @@ public class HudUI : MonoBehaviour
     // ---------------------------------------------------------------- 更新
     void Update()
     {
-        if (Player == null) return;
+        if (Player == null || BR == null) return;
 
         if (Mobile) HandleTouches();
         else if (!Player.Dead) Player.FireHeld = Input.GetMouseButton(0);
-
-        if (Input.GetKeyDown(KeyCode.Escape)) { settingsOpen = !settingsOpen; RefreshSettings(); }
 
         Refresh();
         UpdateToasts();
@@ -310,22 +248,6 @@ public class HudUI : MonoBehaviour
 
             if (t.phase == TouchPhase.Began)
             {
-                if (settingsOpen)
-                {
-                    if (Hit(closeSettingsRect, pos)) { settingsOpen = false; RefreshSettings(); continue; }
-                    if (Hit(qLow, pos)) SettingsStore.SetQuality(0);
-                    else if (Hit(qMid, pos)) SettingsStore.SetQuality(1);
-                    else if (Hit(qHigh, pos)) SettingsStore.SetQuality(2);
-                    else if (Hit(volMinus, pos)) SettingsStore.SetVolume(SettingsStore.Volume - 0.1f);
-                    else if (Hit(volPlus, pos)) SettingsStore.SetVolume(SettingsStore.Volume + 0.1f);
-                    else if (Hit(sensMinus, pos)) SettingsStore.SetSensitivity(SettingsStore.Sensitivity - 0.02f);
-                    else if (Hit(sensPlus, pos)) SettingsStore.SetSensitivity(SettingsStore.Sensitivity + 0.02f);
-                    else { settingsOpen = false; RefreshSettings(); continue; }
-                    RefreshSettings();
-                    continue;
-                }
-                if (Hit(gearRect, pos)) { settingsOpen = true; RefreshSettings(); continue; }
-
                 if (BR.GameOver)
                 {
                     if (Hit(restartRect, pos)) Player.Restart();
@@ -400,20 +322,8 @@ public class HudUI : MonoBehaviour
     {
         if (healthFill != null) healthFill.fillAmount = Mathf.Clamp01(Player.Health / Player.MaxHealth);
         if (armorFill != null) armorFill.fillAmount = Mathf.Clamp01(Player.Armor / 100f);
-
-        var tdm = COVEPVP.Net.NetConfig.SelectedMode == COVEPVP.Net.NetConfig.GameMode.TeamDeathmatch;
-        var director = COVEPVP.Net.TeamDeathmatchDirector.Instance;
-        if (tdm && director != null)
-        {
-            if (phaseText != null) phaseText.text = "红 " + director.RedScore.Value + " : " + director.BlueScore.Value + " 蓝 · 剩余 " + Mathf.CeilToInt(director.TimeLeft.Value) + "s";
-            if (aliveText != null) aliveText.text = director.Result.Value == 0 ? "团队死斗" : TdmResultText(director.Result.Value);
-        }
-        else if (BR != null)
-        {
-            if (aliveText != null) aliveText.text = "存活 " + (BR.AliveBots + 1);
-            if (phaseText != null) phaseText.text = BR.PhaseText + " · 圈半径 " + Mathf.RoundToInt(BR.CircleRadius) + "m";
-        }
-
+        if (aliveText != null) aliveText.text = "存活 " + (BR.AliveBots + 1);
+        if (phaseText != null) phaseText.text = BR.PhaseText + " · 圈半径 " + Mathf.RoundToInt(BR.CircleRadius) + "m";
         if (killText != null) killText.text = "击杀 " + Player.Kills;
         if (healthNum != null) healthNum.text = Mathf.RoundToInt(Player.Health).ToString();
         if (stateText != null)
@@ -429,39 +339,6 @@ public class HudUI : MonoBehaviour
             compassText.text = dir + "  " + Mathf.RoundToInt(y) + "°";
         }
         SyncWeapon(Player.Weapon);
-    }
-
-    void RefreshSettings()
-    {
-        if (settingsPanel != null) settingsPanel.gameObject.SetActive(settingsOpen);
-        if (settingsState != null)
-            settingsState.text = "画质 " + QualityName(SettingsStore.QualityTier) +
-                " · 音量 " + Mathf.RoundToInt(SettingsStore.Volume * 100) +
-                " · 灵敏度 " + SettingsStore.Sensitivity.ToString("0.00");
-        Highlight(qLow, SettingsStore.QualityTier == 0);
-        Highlight(qMid, SettingsStore.QualityTier == 1);
-        Highlight(qHigh, SettingsStore.QualityTier == 2);
-        SettingsStore.ApplyTo(Player);
-    }
-
-    void Highlight(RectTransform rt, bool on)
-    {
-        if (rt == null) return;
-        var img = rt.GetComponent<Image>();
-        if (img != null) img.color = on ? new Color(0.25f, 0.55f, 0.95f, 0.95f) : new Color(0.3f, 0.3f, 0.3f, 0.9f);
-    }
-
-    static string QualityName(int t) { return t == 0 ? "低" : t == 1 ? "中" : "高"; }
-
-    static string TdmResultText(byte result)
-    {
-        switch (result)
-        {
-            case 1: return "红队胜利";
-            case 2: return "蓝队胜利";
-            case 3: return "平局";
-            default: return "团队死斗";
-        }
     }
 
     public void SyncWeapon(WeaponSystem w)

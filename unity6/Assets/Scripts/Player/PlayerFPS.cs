@@ -149,11 +149,6 @@ public class PlayerFPS : MonoBehaviour
 
     void Update()
     {
-        // 联机远端玩家：跳过本地输入与自主移动，姿态由 NetPlayer 复制驱动。
-        if (IsRemote) return;
-        // 联机网络预制体在未完成 Init 前，World/Cam/Body 都还没装配，直接跳过避免空引用。
-        if (World == null && Cam == null && Body == null) return;
-
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
@@ -485,23 +480,5 @@ public class PlayerFPS : MonoBehaviour
         Cursor.visible = true;
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-    }
-
-    /// <summary>TDM 就地重生：重置血甲/状态/位置，不重载场景。由服务器重生 RPC 触发。</summary>
-    public void RespawnInPlace(Vector3 spawn)
-    {
-        Health = MaxHealth;
-        Armor = 0f;
-        Dead = false;
-        Mode = State.Ground;
-        Landed = true;
-        ChuteOpen = false;
-        Altitude = 0f;
-        vy = 0f;
-        transform.position = spawn;
-        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-        if (cc != null) cc.enabled = true;
-        if (Body != null) Body.SetVisible(true);
-        if (Weapon != null) Weapon.ResetAmmo();
     }
 }

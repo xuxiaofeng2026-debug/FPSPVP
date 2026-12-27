@@ -26,6 +26,10 @@ public static class BuildAndroid
             Debug.LogWarning("[COVEPVP] 架构设置异常: " + e);
         }
 
+        // 资源分包：先把高清素材打成 covpvp_pack，与 APK 分离发布（失败不影响出包）
+        try { PackBuilder.BuildPack(); }
+        catch (System.Exception e) { Debug.LogWarning("[COVEPVP] 资源包步骤异常: " + e); }
+
         EditorUserBuildSettings.buildAppBundle = false;
 
         System.IO.Directory.CreateDirectory("build/Android");

@@ -28,6 +28,34 @@ jobs:
       # 陈旧的 Bee/ScriptAssemblies 缓存会让脚本被错误地排除出编译集，导致 CS0246 类型找不到；
       # 每次构建都由 Unity 重新生成 Library，保证脚本清单与 manifest 一致。
 
+      # 资源分包素材：高清 PBR 贴图不进仓库，构建时从 CC0 库拉 2K 底色 + 法线
+      - name: 拉取 CC0 2K PBR 素材
+        run: |
+          mkdir -p unity6/Assets/AssetPacks/Tex
+          fetch() {
+            id="$1"; name="$2"
+            tmp="$(mktemp -d)"
+            if curl -fsSL --retry 3 --max-time 240 -o "$tmp/p.zip" "https://ambientcg.com/get?file=${id}_2K-JPG.zip"; then
+              (cd "$tmp" && unzip -o -j p.zip "*_Color.jpg" "*_NormalGL.jpg" >/dev/null 2>&1) || true
+              c=$(ls "$tmp"/*_Color.jpg 2>/dev/null | head -n1 || true)
+              n=$(ls "$tmp"/*_NormalGL.jpg 2>/dev/null | head -n1 || true)
+              if [ -n "$c" ]; then cp "$c" "unity6/Assets/AssetPacks/Tex/$name.jpg"; else echo "缺底色 $name"; fi
+              if [ -n "$n" ]; then cp "$n" "unity6/Assets/AssetPacks/Tex/${name}_n.jpg"; else echo "缺法线 $name"; fi
+            else
+              echo "下载失败，跳过 $id"
+            fi
+            rm -rf "$tmp"
+          }
+          fetch Grass005 grass
+          fetch Asphalt012 road
+          fetch Ground054 sand
+          fetch Rock030 rock
+          fetch Concrete034 concrete
+          fetch Metal032 metal
+          fetch Wood066 wood
+          du -sh unity6/Assets/AssetPacks/Tex || true
+          ls -lh unity6/Assets/AssetPacks/Tex || true
+
       - name: 配置 Gradle 重试（规避 Maven 429）
         run: |
           mkdir -p "$HOME/.gradle"
@@ -51,12 +79,15 @@ jobs:
           androidExportType: androidPackage
 
       - name: 查看产物
-        run: ls -lh unity6/build/Android || true
+        run: ls -lh unity6/build/Android unity6/build/Android/pack || true
 
       - uses: actions/upload-artifact@v4
         with:
           name: COVEPVP-unity6-apk
-          path: unity6/build/Android/*.apk
+          path: |
+            unity6/build/Android/*.apk
+            unity6/build/Android/pack/covpvp_pack
+            unity6/build/Android/pack/pack_info.txt
 
       - name: 发布到 Release
         env:
@@ -74,3 +105,19 @@ jobs:
             gh release delete-asset unity6-latest "$n" -y --repo "$REPO" || true
           done
           gh release upload unity6-latest COVEPVP-unity6-erangel.apk --clobber --repo "$REPO"
+
+      - name: 发布资源包到 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          PACK=$(find unity6/build/Android/pack -maxdepth 1 -type f -name 'covpvp_pack' | head -n1 || true)
+          if [ -n "$PACK" ]; then
+            cp "$PACK" covpvp_pack.unity3d
+            echo "资源包大小: $(du -h covpvp_pack.unity3d | cut -f1)"
+            gh release delete-asset unity6-latest covpvp_pack.unity3d -y --repo "$REPO" || true
+            gh release upload unity6-latest covpvp_pack.unity3d --clobber --repo "$REPO"
+          else
+            echo "没有资源包产物，跳过"
+          fi

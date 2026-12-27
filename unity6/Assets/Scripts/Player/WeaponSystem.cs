@@ -60,22 +60,11 @@ public class WeaponSystem : MonoBehaviour
         player = p;
         Guns = new[]
         {
-            new Gun { Name = "M4A1", Damage = 26f, RPM = 700f, Mag = 30, ReserveMax = 150, Spread = 0.62f, Auto = true, Recoil = 1.05f },
-            new Gun { Name = "AK47", Damage = 34f, RPM = 600f, Mag = 30, ReserveMax = 120, Spread = 0.85f, Auto = true, Recoil = 1.55f },
-            new Gun { Name = "SCARL", Damage = 25f, RPM = 680f, Mag = 30, ReserveMax = 150, Spread = 0.60f, Auto = true, Recoil = 1.0f },
-            new Gun { Name = "GROZA", Damage = 33f, RPM = 640f, Mag = 30, ReserveMax = 120, Spread = 0.80f, Auto = true, Recoil = 1.5f },
-            new Gun { Name = "M249", Damage = 20f, RPM = 850f, Mag = 100, ReserveMax = 200, Spread = 0.75f, Auto = true, Recoil = 1.3f },
-            new Gun { Name = "MiniUzi", Damage = 18f, RPM = 900f, Mag = 32, ReserveMax = 120, Spread = 0.55f, Auto = true, Recoil = 0.65f },
-            new Gun { Name = "M14", Damage = 28f, RPM = 520f, Mag = 20, ReserveMax = 100, Spread = 0.45f, Auto = true, Recoil = 1.35f },
-            new Gun { Name = "G36", Damage = 25f, RPM = 720f, Mag = 30, ReserveMax = 150, Spread = 0.58f, Auto = true, Recoil = 0.95f },
-            new Gun { Name = "AN94", Damage = 30f, RPM = 660f, Mag = 30, ReserveMax = 120, Spread = 0.70f, Auto = true, Recoil = 1.25f },
-            new Gun { Name = "AWM", Damage = 100f, RPM = 40f, Mag = 5, ReserveMax = 40, Spread = 0.08f, Auto = false, Recoil = 4.6f, Range = 800f },
-            new Gun { Name = "KAR98K", Damage = 96f, RPM = 42f, Mag = 5, ReserveMax = 40, Spread = 0.1f, Auto = false, Recoil = 4.4f, Range = 800f },
-            new Gun { Name = "M24", Damage = 92f, RPM = 44f, Mag = 5, ReserveMax = 40, Spread = 0.1f, Auto = false, Recoil = 4.2f, Range = 800f },
-            new Gun { Name = "M82B", Damage = 98f, RPM = 35f, Mag = 5, ReserveMax = 30, Spread = 0.12f, Auto = false, Recoil = 5.0f, Range = 900f },
-            new Gun { Name = "M1014", Damage = 68f, RPM = 180f, Mag = 6, ReserveMax = 24, Spread = 2.2f, Auto = false, Recoil = 3.6f },
-            new Gun { Name = "DesertEagle", Damage = 55f, RPM = 160f, Mag = 7, ReserveMax = 35, Spread = 0.35f, Auto = false, Recoil = 2.4f },
-            new Gun { Name = "M9", Damage = 24f, RPM = 220f, Mag = 12, ReserveMax = 48, Spread = 0.30f, Auto = false, Recoil = 1.1f }
+            new Gun { Name = "M416", Damage = 26f, RPM = 700f, Mag = 30, ReserveMax = 150, Spread = 0.62f, Auto = true, Recoil = 1.05f },
+            new Gun { Name = "AKM", Damage = 34f, RPM = 600f, Mag = 30, ReserveMax = 120, Spread = 0.85f, Auto = true, Recoil = 1.55f },
+            new Gun { Name = "UMP45", Damage = 22f, RPM = 620f, Mag = 25, ReserveMax = 100, Spread = 0.5f, Auto = true, Recoil = 0.7f },
+            new Gun { Name = "Kar98", Damage = 96f, RPM = 42f, Mag = 5, ReserveMax = 40, Spread = 0.1f, Auto = false, Recoil = 4.4f, Range = 800f },
+            new Gun { Name = "S686", Damage = 68f, RPM = 180f, Mag = 2, ReserveMax = 24, Spread = 2.2f, Auto = false, Recoil = 3.6f }
         };
         InMag = Guns[0].Mag;
         Reserve = Guns[0].ReserveMax;
@@ -370,17 +359,6 @@ public class WeaponSystem : MonoBehaviour
         dir.Normalize();
 
         Vector3 origin = player.Cam.transform.position;
-
-        // 联机模式：命中判定交给 NGO 服务器，本地只做枪口/曳光手感表现。
-        if (COVEPVP.Net.NetworkBootstrap.IsOnline && COVEPVP.Net.NetPlayer.Local != null)
-        {
-            COVEPVP.Net.NetPlayer.Local.RequestFire(origin, dir, Current);
-            ShowMuzzleTracer(origin, origin + dir * g.Range);
-            if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.85f);
-            if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
-            return;
-        }
-
         Vector3 end = origin + dir * g.Range;
         RaycastHit hit;
         if (Physics.Raycast(origin, dir, out hit, g.Range, ~0, QueryTriggerInteraction.Ignore))
@@ -398,15 +376,6 @@ public class WeaponSystem : MonoBehaviour
             }
         }
 
-        ShowMuzzleTracer(origin, end);
-        if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.85f);
-
-        if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
-    }
-
-    /// <summary>本地枪口闪光、点光与曳光拖尾（联机/单机共用，纯表现层）。</summary>
-    void ShowMuzzleTracer(Vector3 origin, Vector3 end)
-    {
         if (flash != null)
         {
             flash.SetActive(true);
@@ -417,12 +386,15 @@ public class WeaponSystem : MonoBehaviour
         if (tracer != null)
         {
             tracer.enabled = true;
-            Vector3 from = origin + player.Cam.transform.forward * 0.6f
+            Vector3 from = player.Cam.transform.position + player.Cam.transform.forward * 0.6f
                          + player.Cam.transform.right * 0.18f - player.Cam.transform.up * 0.12f;
             tracer.SetPosition(0, from);
             tracer.SetPosition(1, end);
             tracerHideAt = Time.time + 0.05f;
         }
+        if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.85f);
+
+        if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
     }
 
     void NextFire()
@@ -455,15 +427,6 @@ public class WeaponSystem : MonoBehaviour
     {
         if (amount <= 0) return;
         Reserve = Mathf.Min(CurrentGun.ReserveMax, Reserve + amount);
-        if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
-    }
-
-    /// <summary>重生时回满当前弹匣与备弹，切回主武器。</summary>
-    public void ResetAmmo()
-    {
-        Current = 0;
-        InMag = CurrentGun.Mag;
-        Reserve = CurrentGun.ReserveMax;
         if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
     }
 
