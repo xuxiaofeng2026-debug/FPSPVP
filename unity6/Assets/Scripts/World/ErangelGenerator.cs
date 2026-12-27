@@ -102,16 +102,16 @@ public class ErangelGenerator : MonoBehaviour
     // ================================================================ 材质
     void CreateMaterials()
     {
-        grassMat = MeshUtils.Mat(new Color(0.36f, 0.43f, 0.24f));
-        roadMat = MeshUtils.Mat(new Color(0.28f, 0.27f, 0.26f));
-        sandMat = MeshUtils.Mat(new Color(0.80f, 0.75f, 0.60f));
-        rockMat = MeshUtils.Mat(new Color(0.46f, 0.45f, 0.43f));
-        concreteMat = MeshUtils.Mat(new Color(0.70f, 0.69f, 0.66f));
-        metalMat = MeshUtils.Mat(new Color(0.36f, 0.38f, 0.40f));
-        woodMat = MeshUtils.Mat(new Color(0.46f, 0.34f, 0.22f));
-        waterMat = MeshUtils.Mat(new Color(0.09f, 0.24f, 0.33f));
-        roofMat = MeshUtils.Mat(new Color(0.55f, 0.35f, 0.30f));
-        treeLeafMat = MeshUtils.Mat(new Color(0.18f, 0.32f, 0.16f));
+        grassMat = Art.Grass;
+        roadMat = Art.Road;
+        sandMat = Art.Sand;
+        rockMat = Art.Rock;
+        concreteMat = Art.Concrete;
+        metalMat = Art.Metal;
+        woodMat = Art.Wood;
+        waterMat = Art.Water;
+        roofMat = Art.Roof;
+        treeLeafMat = Art.ClothColor(new Color(0.23f, 0.33f, 0.17f));
     }
 
     // ================================================================ 据点表（对照官方艾伦格地图相对位置）
@@ -373,10 +373,10 @@ public class ErangelGenerator : MonoBehaviour
         try
         {
             TerrainLayer[] layers = new TerrainLayer[4];
-            layers[0] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.36f, 0.43f, 0.24f), 0.35f), 11f);
-            layers[1] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.26f, 0.25f, 0.24f), 0.2f), 9f);
-            layers[2] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.80f, 0.75f, 0.60f), 0.18f), 9f);
-            layers[3] = MakeLayer(MeshUtils.NoiseTexture(new Color(0.46f, 0.45f, 0.43f), 0.28f), 13f);
+            layers[0] = MakeLayer(Art.GrassTex(), 9f);
+            layers[1] = MakeLayer(Art.AsphaltTex(), 2.5f);
+            layers[2] = MakeLayer(Art.SandTex(), 9f);
+            layers[3] = MakeLayer(Art.RockTex(), 11f);
             td.terrainLayers = layers;
         }
         catch (System.Exception e) { LastError = "地表材质失败：" + e.Message; Debug.LogException(e); }

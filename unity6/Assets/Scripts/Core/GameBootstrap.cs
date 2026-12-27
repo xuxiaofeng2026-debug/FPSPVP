@@ -14,7 +14,7 @@ public class GameBootstrap : MonoBehaviour
     public BattleRoyaleManager BR;
     public HudUI Hud;
 
-    public static string BuildTag = "v1.0.1-64bit";
+    public static string BuildTag = "v2.0-real3d";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoBoot()

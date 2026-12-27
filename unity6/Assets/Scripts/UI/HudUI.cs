@@ -13,11 +13,11 @@ public class HudUI : MonoBehaviour
     Font font;
     Sprite circleSprite, rectSprite;
 
-    Text ammoText, weaponNameText, aliveText, phaseText, killText, toastText, chuteText, endTitle, endSub, tipText, healthNum;
+    Text ammoText, weaponNameText, aliveText, phaseText, killText, toastText, chuteText, endTitle, endSub, tipText, healthNum, stateText, compassText;
     Image healthFill, armorFill, hurtFlash, hitMarker;
-    RectTransform joyBase, joyKnob, fireRect, jumpRect, reloadRect, swapRect, restartRect, endPanel;
+    RectTransform joyBase, joyKnob, fireRect, jumpRect, reloadRect, swapRect, restartRect, endPanel, aimRect, viewRect;
 
-    int joyId = -1, fireId = -1, lookId = -1;
+    int joyId = -1, fireId = -1, lookId = -1, aimId = -1;
     Vector2 joyOrigin, fireLast, lookLast;
     float toastTimer;
 
@@ -150,6 +150,8 @@ public class HudUI : MonoBehaviour
         killText = Label("Kills", "击杀 0", 30, Color.white, new Vector2(1f, 1f), new Vector2(-110f, -40f), new Vector2(260f, 42f), TextAnchor.MiddleRight);
         toastText = Label("Toast", "", 34, new Color(1f, 0.85f, 0.4f), new Vector2(0.5f, 0.5f), new Vector2(0f, 260f), new Vector2(900f, 60f), TextAnchor.MiddleCenter);
         chuteText = Label("Chute", "", 36, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0f, 130f), new Vector2(1000f, 60f), TextAnchor.MiddleCenter);
+        compassText = Label("Compass", "N 0", 26, new Color(1f, 0.96f, 0.8f, 0.9f), new Vector2(0.5f, 1f), new Vector2(0f, -84f), new Vector2(520f, 32f), TextAnchor.MiddleCenter);
+        stateText = Label("State", "", 34, new Color(1f, 0.95f, 0.75f), new Vector2(0.5f, 0f), new Vector2(0f, 74f), new Vector2(1200f, 48f), TextAnchor.MiddleCenter);
     }
 
     void BuildCrosshair()
@@ -175,6 +177,12 @@ public class HudUI : MonoBehaviour
         jumpRect = Panel("JumpBtn", new Color(1f, 1f, 1f, 0.22f), new Vector2(1f, 0f), new Vector2(-540f, 210f), new Vector2(160f, 160f), true).rectTransform;
         Label("JumpText", "跳/伞", 30, Color.white, new Vector2(1f, 0f), new Vector2(-540f, 210f), new Vector2(170f, 50f), TextAnchor.MiddleCenter);
 
+        aimRect = Panel("AimBtn", new Color(0.4f, 0.7f, 1f, 0.22f), new Vector2(1f, 0f), new Vector2(-760f, 270f), new Vector2(170f, 170f), true).rectTransform;
+        Label("AimText", "瞄准", 28, Color.white, new Vector2(1f, 0f), new Vector2(-760f, 270f), new Vector2(180f, 46f), TextAnchor.MiddleCenter);
+
+        viewRect = Panel("ViewBtn", new Color(1f, 1f, 1f, 0.18f), new Vector2(1f, 0f), new Vector2(-760f, 460f), new Vector2(130f, 130f), true).rectTransform;
+        Label("ViewText", "视角", 24, Color.white, new Vector2(1f, 0f), new Vector2(-760f, 460f), new Vector2(140f, 42f), TextAnchor.MiddleCenter);
+
         reloadRect = Panel("ReloadBtn", new Color(1f, 1f, 1f, 0.22f), new Vector2(1f, 0f), new Vector2(-250f, 500f), new Vector2(140f, 140f), true).rectTransform;
         Label("ReloadText", "换弹", 28, Color.white, new Vector2(1f, 0f), new Vector2(-250f, 500f), new Vector2(150f, 44f), TextAnchor.MiddleCenter);
 
@@ -189,7 +197,9 @@ public class HudUI : MonoBehaviour
             jumpRect.gameObject.SetActive(false);
             reloadRect.gameObject.SetActive(false);
             swapRect.gameObject.SetActive(false);
-            tipText.text = "WASD 移动 · 鼠标视角 · 左键开火 · R 换弹 · 1/2 切枪 · 空格跳伞";
+            aimRect.gameObject.SetActive(false);
+            viewRect.gameObject.SetActive(false);
+            tipText.text = "WASD 移动 · 左键开火 · 右键开镜 · V 视角 · R 换弹 · F 跳伞/开伞";
         }
     }
 
@@ -237,7 +247,14 @@ public class HudUI : MonoBehaviour
                     continue;
                 }
                 if (Hit(fireRect, pos) && fireId < 0) { fireId = t.fingerId; fireLast = pos; continue; }
-                if (Hit(jumpRect, pos)) { Player.JumpQueued = true; continue; }
+                if (Hit(jumpRect, pos))
+                {
+                    if (Player.InPlane || !Player.Landed) Player.RequestJump();
+                    else Player.JumpQueued = true;
+                    continue;
+                }
+                if (Hit(viewRect, pos)) { Player.ToggleView(); continue; }
+                if (Hit(aimRect, pos) && aimId < 0) { aimId = t.fingerId; Player.AimHeld = true; continue; }
                 if (Hit(reloadRect, pos)) { Player.ReloadRequested = true; continue; }
                 if (Hit(swapRect, pos)) { Player.SwapRequested = true; continue; }
 
@@ -278,6 +295,10 @@ public class HudUI : MonoBehaviour
                 lookLast = pos;
                 if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) lookId = -1;
             }
+            else if (t.fingerId == aimId)
+            {
+                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) { aimId = -1; Player.AimHeld = false; }
+            }
         }
         if (!Player.Dead) Player.FireHeld = fireId >= 0;
     }
@@ -296,6 +317,18 @@ public class HudUI : MonoBehaviour
         if (phaseText != null) phaseText.text = BR.PhaseText + " · 圈半径 " + Mathf.RoundToInt(BR.CircleRadius) + "m";
         if (killText != null) killText.text = "击杀 " + Player.Kills;
         if (healthNum != null) healthNum.text = Mathf.RoundToInt(Player.Health).ToString();
+        if (stateText != null)
+        {
+            stateText.text = Player.InPlane ? "运输机已进入艾伦格上空 · 点「跳/伞」跳伞"
+                : (!Player.Landed ? Player.StateName : (Player.ThirdPerson ? "第三人称（点「视角」切回第一人称）" : ""));
+        }
+        if (compassText != null)
+        {
+            float y = Mathf.Repeat(Player.Yaw, 360f);
+            string dir = y < 22.5f || y >= 337.5f ? "N" : y < 67.5f ? "NE" : y < 112.5f ? "E" : y < 157.5f ? "SE"
+                : y < 202.5f ? "S" : y < 247.5f ? "SW" : y < 292.5f ? "W" : "NW";
+            compassText.text = dir + "  " + Mathf.RoundToInt(y) + "°";
+        }
         SyncWeapon(Player.Weapon);
     }
 
@@ -319,6 +352,11 @@ public class HudUI : MonoBehaviour
         if (toastText == null) return;
         toastText.text = msg;
         toastTimer = 2.4f;
+    }
+
+    public void FlashHurt()
+    {
+        if (hurtFlash != null) hurtFlash.color = new Color(0.8f, 0f, 0f, 0.34f);
     }
 
     public void FlashHitMarker()

@@ -40,28 +40,18 @@ public class BotAI : MonoBehaviour
 
     void Build()
     {
-        var mat = MeshUtils.Mat(new Color(0.35f, 0.30f, 0.26f));
-        if (mat != null) mat.color = new Color(0.35f, 0.30f, 0.26f);
+        // 程序化骨骼人物 + 手持枪模
+        Color shirt = new Color(Random.Range(0.26f, 0.42f), Random.Range(0.28f, 0.40f), Random.Range(0.20f, 0.30f));
+        Color pants = new Color(Random.Range(0.18f, 0.26f), Random.Range(0.19f, 0.27f), Random.Range(0.17f, 0.24f));
+        Rig = HumanRig.Build(transform, shirt, pants, Random.value > 0.35f);
 
-        GameObject torso = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        torso.transform.SetParent(transform, false);
-        torso.transform.localPosition = new Vector3(0f, 0.95f, 0f);
-        torso.transform.localScale = new Vector3(0.8f, 0.9f, 0.8f);
-        Object.Destroy(torso.GetComponent<Collider>());
-        torso.GetComponent<MeshRenderer>().sharedMaterial = mat;
-
-        GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        head.transform.SetParent(transform, false);
-        head.transform.localPosition = new Vector3(0f, 1.72f, 0f);
-        head.transform.localScale = Vector3.one * 0.42f;
-        Object.Destroy(head.GetComponent<Collider>());
-        var hm = MeshUtils.Mat(new Color(0.62f, 0.48f, 0.38f));
-        if (hm != null) hm.color = new Color(0.62f, 0.48f, 0.38f);
-        head.GetComponent<MeshRenderer>().sharedMaterial = hm;
-
-        body = torso.transform;
+        Transform mz, sg;
+        string[] names = { "M416", "AKM", "UMP45", "Kar98", "S686" };
+        var gun = WeaponModels.Build(names[Random.Range(0, names.Length)], out mz, out sg);
+        Rig.HoldWeapon(gun);
 
         var tgo = new GameObject("BotTracer");
+        tgo.transform.SetParent(transform, false);
         tracer = tgo.AddComponent<LineRenderer>();
         tracer.material = MeshUtils.Mat(Color.white, MeshUtils.SpriteShaders);
         tracer.startColor = new Color(1f, 0.35f, 0.3f, 0.8f);
@@ -74,6 +64,8 @@ public class BotAI : MonoBehaviour
         All.Add(this);
         PickDestination();
     }
+
+    public HumanRig Rig;
 
     void PickDestination()
     {
@@ -102,6 +94,7 @@ public class BotAI : MonoBehaviour
             if (dist > 220f || Random.value < 0.15f) PickDestination();
         }
 
+        float planar = 0f;
         Vector3 moveTarget = (dist < 130f && !Player.Dead) ? Player.transform.position : destination;
         Vector3 flat = moveTarget - transform.position;
         flat.y = 0f;
@@ -113,8 +106,16 @@ public class BotAI : MonoBehaviour
             next.y = BR != null && BR.World != null ? BR.World.SampleHeight(next) + 0.05f : next.y;
             transform.position = next;
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 6f);
+            planar = speed;
         }
         else if (dist < 130f) PickDestination();
+
+        if (Rig != null)
+        {
+            bool fight = dist < 150f && !Player.Dead;
+            Rig.Aiming = fight && HasLineOfSight();
+            Rig.Tick(planar, false, true, Time.deltaTime);
+        }
 
         if (dist < 150f && !Player.Dead)
         {

@@ -1,7 +1,10 @@
-using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>枪械系统：射线命中判定、后坐力、开火特效、弹道拖尾、换弹、切换武器。</summary>
+/// <summary>
+/// 枪械系统：拆件枪模（第一人称手部视角模型 + 第三人称手持模型）、开镜、后坐力回弹、
+/// 换弹动作、枪口火焰、弹壳、曳光弹、命中弹孔、程序化枪声。
+/// </summary>
 public class WeaponSystem : MonoBehaviour
 {
     public class Gun
@@ -14,6 +17,8 @@ public class WeaponSystem : MonoBehaviour
         public float Spread;
         public bool Auto;
         public float Recoil;
+        public float Range = 400f;
+        public Color Tint = new Color(0.3f, 0.3f, 0.32f);
     }
 
     public Gun[] Guns;
@@ -21,16 +26,32 @@ public class WeaponSystem : MonoBehaviour
     public int InMag;
     public int Reserve;
 
+    public bool ViewmodelVisible;
+    public float AimBlend;
+    public bool ThirdPerson;
+
     PlayerFPS player;
     float nextFireTime;
     bool reloading;
     float reloadEnd;
+    float kick;
+    float kickRot;
+    float reloadAnim;
+    Transform viewRoot;
+    GameObject[] viewModels;
+    GameObject[] worldModels;
+    Transform[] muzzleNodes;
+    Transform muzzleLightT;
     Light muzzleLight;
-    Transform muzzle;
+    GameObject flash;
     LineRenderer tracer;
     float tracerHideAt;
+    AudioSource audioSrc;
+    AudioClip shotClip, boltClip;
+    float fovKick;
+    float switchAnim;
 
-    public float ReloadTime { get { return 2.2f; } }
+    public float ReloadTime { get { return 2.1f; } }
     public bool IsReloading { get { return reloading; } }
     public Gun CurrentGun { get { return Guns[Current]; } }
 
@@ -39,51 +60,260 @@ public class WeaponSystem : MonoBehaviour
         player = p;
         Guns = new[]
         {
-            new Gun { Name = "M416", Damage = 26f, RPM = 690f, Mag = 30, ReserveMax = 150, Spread = 0.7f, Auto = true, Recoil = 1.1f },
-            new Gun { Name = "Kar98K", Damage = 92f, RPM = 45f, Mag = 5, ReserveMax = 60, Spread = 0.12f, Auto = false, Recoil = 4.2f }
+            new Gun { Name = "M416", Damage = 26f, RPM = 700f, Mag = 30, ReserveMax = 150, Spread = 0.62f, Auto = true, Recoil = 1.05f },
+            new Gun { Name = "AKM", Damage = 34f, RPM = 600f, Mag = 30, ReserveMax = 120, Spread = 0.85f, Auto = true, Recoil = 1.55f },
+            new Gun { Name = "UMP45", Damage = 22f, RPM = 620f, Mag = 25, ReserveMax = 100, Spread = 0.5f, Auto = true, Recoil = 0.7f },
+            new Gun { Name = "Kar98", Damage = 96f, RPM = 42f, Mag = 5, ReserveMax = 40, Spread = 0.1f, Auto = false, Recoil = 4.4f, Range = 800f },
+            new Gun { Name = "S686", Damage = 68f, RPM = 180f, Mag = 2, ReserveMax = 24, Spread = 2.2f, Auto = false, Recoil = 3.6f }
         };
         InMag = Guns[0].Mag;
         Reserve = Guns[0].ReserveMax;
 
-        // 枪口灯（开火闪光）
+        BuildViewmodels();
+        BuildAudio();
+
+        // 枪口灯
         var lgo = new GameObject("MuzzleLight");
         lgo.transform.SetParent(p.Cam.transform, false);
-        lgo.transform.localPosition = new Vector3(0.25f, -0.18f, 0.7f);
+        lgo.transform.localPosition = new Vector3(0.2f, -0.12f, 0.85f);
         muzzleLight = lgo.AddComponent<Light>();
         muzzleLight.type = LightType.Point;
-        muzzleLight.range = 12f;
+        muzzleLight.range = 16f;
         muzzleLight.intensity = 0f;
-        muzzleLight.color = new Color(1f, 0.85f, 0.55f);
+        muzzleLight.color = new Color(1f, 0.82f, 0.5f);
         muzzleLight.shadows = LightShadows.None;
+        muzzleLightT = lgo.transform;
 
-        // 准星参考点
-        muzzle = lgo.transform;
+        // 枪口火焰（十字面片 + 亮色）
+        flash = new GameObject("MuzzleFlash");
+        flash.transform.SetParent(p.Cam.transform, false);
+        flash.transform.localPosition = new Vector3(0.2f, -0.12f, 0.9f);
+        var mf = flash.AddComponent<MeshFilter>();
+        var mr = flash.AddComponent<MeshRenderer>();
+        Mesh m = new Mesh();
+        Vector3[] v = { new Vector3(-0.14f,0f,0f), new Vector3(0.14f,0f,0f), new Vector3(0f,0.14f,0f), new Vector3(0f,-0.14f,0f), new Vector3(0f,0f,0.3f) };
+        int[] t = { 0,1,4, 2,3,4, 0,3,4, 1,2,4 };
+        m.vertices = v; m.triangles = t; m.RecalculateNormals();
+        mf.sharedMesh = m;
+        var fmat = MeshUtils.Mat(new Color(1f, 0.85f, 0.45f), MeshUtils.TransparentShaders);
+        mr.sharedMaterial = fmat;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        flash.SetActive(false);
 
-        // 弹道
+        // 曳光弹
         var tgo = new GameObject("Tracer");
-        tgo.transform.SetParent(null);
         tracer = tgo.AddComponent<LineRenderer>();
-        tracer.material = MeshUtils.Mat(Color.white, MeshUtils.SpriteShaders);
-        tracer.startColor = new Color(1f, 0.9f, 0.6f, 0.85f);
-        tracer.endColor = new Color(1f, 0.9f, 0.6f, 0f);
-        tracer.startWidth = 0.06f;
-        tracer.endWidth = 0.02f;
+        tracer.material = MeshUtils.Mat(new Color(1f, 0.85f, 0.5f), MeshUtils.SpriteShaders);
+        tracer.startColor = new Color(1f, 0.85f, 0.5f, 0.9f);
+        tracer.endColor = new Color(1f, 0.85f, 0.5f, 0f);
+        tracer.startWidth = 0.05f;
+        tracer.endWidth = 0.015f;
         tracer.positionCount = 2;
         tracer.enabled = false;
     }
 
-    public void Tick(bool fireHeld, bool reloadRequested, bool swapRequested)
+    void BuildViewmodels()
+    {
+        viewRoot = new GameObject("Viewmodel").transform;
+        viewRoot.SetParent(player.Cam.transform, false);
+        viewRoot.localPosition = new Vector3(0.23f, -0.19f, 0.40f);
+
+        viewModels = new GameObject[Guns.Length];
+        worldModels = new GameObject[Guns.Length];
+        muzzleNodes = new Transform[Guns.Length];
+
+        for (int i = 0; i < Guns.Length; i++)
+        {
+            Transform mz, sg;
+            var go = WeaponModels.Build(Guns[i].Name, out mz, out sg);
+            go.transform.SetParent(viewRoot, false);
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            AddHands(go.transform);
+            go.SetActive(i == Current);
+            viewModels[i] = go;
+            muzzleNodes[i] = mz;
+
+            Transform mz2, sg2;
+            var wgo = WeaponModels.Build(Guns[i].Name, out mz2, out sg2);
+            wgo.transform.localScale = Vector3.one * 1.0f;
+            wgo.SetActive(false);
+            worldModels[i] = wgo;
+        }
+
+        AttachWorldGun();
+    }
+
+    void AddHands(Transform gunRoot)
+    {
+        var sleeve = Art.ClothColor(new Color(0.34f, 0.36f, 0.28f));
+        var glove = Art.ClothColor(new Color(0.20f, 0.21f, 0.18f));
+        // 右手握把
+        var r = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Object.Destroy(r.GetComponent<Collider>());
+        r.name = "HandR";
+        r.transform.SetParent(gunRoot, false);
+        r.transform.localPosition = new Vector3(0.01f, -0.12f, -0.10f);
+        r.transform.localRotation = Quaternion.Euler(10f, 0f, 0f);
+        r.transform.localScale = new Vector3(0.075f, 0.10f, 0.09f);
+        r.GetComponent<MeshRenderer>().sharedMaterial = glove;
+        var ra = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        Object.Destroy(ra.GetComponent<Collider>());
+        ra.name = "ForearmR";
+        ra.transform.SetParent(gunRoot, false);
+        ra.transform.localPosition = new Vector3(0.06f, -0.26f, -0.22f);
+        ra.transform.localRotation = Quaternion.Euler(62f, -14f, 0f);
+        ra.transform.localScale = new Vector3(0.10f, 0.18f, 0.10f);
+        ra.GetComponent<MeshRenderer>().sharedMaterial = sleeve;
+
+        // 左手护木
+        var l = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Object.Destroy(l.GetComponent<Collider>());
+        l.name = "HandL";
+        l.transform.SetParent(gunRoot, false);
+        l.transform.localPosition = new Vector3(-0.02f, -0.06f, 0.30f);
+        l.transform.localRotation = Quaternion.Euler(-18f, 0f, 0f);
+        l.transform.localScale = new Vector3(0.08f, 0.09f, 0.11f);
+        l.GetComponent<MeshRenderer>().sharedMaterial = glove;
+        var la = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        Object.Destroy(la.GetComponent<Collider>());
+        la.name = "ForearmL";
+        la.transform.SetParent(gunRoot, false);
+        la.transform.localPosition = new Vector3(-0.10f, -0.22f, 0.18f);
+        la.transform.localRotation = Quaternion.Euler(58f, 24f, 0f);
+        la.transform.localScale = new Vector3(0.10f, 0.19f, 0.10f);
+        la.GetComponent<MeshRenderer>().sharedMaterial = sleeve;
+    }
+
+    void AttachWorldGun()
+    {
+        for (int i = 0; i < worldModels.Length; i++)
+        {
+            if (worldModels[i] == null) continue;
+            if (player.Body != null && player.Body.GunSocket != null)
+            {
+                worldModels[i].transform.SetParent(player.Body.GunSocket, false);
+                worldModels[i].transform.localPosition = new Vector3(0f, -0.05f, 0.04f);
+                worldModels[i].transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+            worldModels[i].SetActive(i == Current);
+        }
+    }
+
+    void BuildAudio()
+    {
+        audioSrc = gameObject.AddComponent<AudioSource>();
+        audioSrc.spatialBlend = 0f;
+        audioSrc.volume = 0.5f;
+        shotClip = MakeShotClip();
+        boltClip = MakeBoltClip();
+    }
+
+    static AudioClip MakeShotClip()
+    {
+        int sr = 22050, len = 4410;
+        float[] data = new float[len];
+        var rnd = new System.Random(7);
+        for (int i = 0; i < len; i++)
+        {
+            float t = i / (float)sr;
+            float env = Mathf.Exp(-t * 30f);
+            float noise = (float)(rnd.NextDouble() * 2.0 - 1.0);
+            float body = Mathf.Sin(t * 140f) * 0.5f + Mathf.Sin(t * 62f) * 0.4f;
+            data[i] = (noise * 0.7f + body * 0.5f) * env;
+        }
+        var clip = AudioClip.Create("shot", len, 1, sr, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    static AudioClip MakeBoltClip()
+    {
+        int sr = 22050, len = 3000;
+        float[] data = new float[len];
+        var rnd = new System.Random(11);
+        for (int i = 0; i < len; i++)
+        {
+            float t = i / (float)sr;
+            float click = (i == 300 || i == 1200 || i == 1900) ? 1f : 0f;
+            float env = Mathf.Exp(-t * 24f);
+            data[i] = ((float)rnd.NextDouble() * 0.3f + click) * env * 0.6f;
+        }
+        var clip = AudioClip.Create("bolt", len, 1, sr, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    public void Tick(bool fireHeld, bool aimHeld, bool reloadRequested, bool swapRequested, float dt)
     {
         if (reloading && Time.time >= reloadEnd) FinishReload();
-        if (swapRequested) Switch();
-
+        if (swapRequested && !reloading) Switch();
         if (reloadRequested) StartReload();
 
-        if (fireHeld && Time.time >= nextFireTime && !reloading) Fire();
+        if (fireHeld && Time.time >= nextFireTime && !reloading)
+        {
+            if (CurrentGun.Auto) Fire();
+            else if (!fireLatch) { Fire(); fireLatch = true; }
+        }
+        if (!fireHeld) fireLatch = false;
 
         if (tracer != null && tracer.enabled && Time.time > tracerHideAt) tracer.enabled = false;
         if (muzzleLight != null && muzzleLight.intensity > 0f)
-            muzzleLight.intensity = Mathf.Max(0f, muzzleLight.intensity - Time.deltaTime * 90f);
+            muzzleLight.intensity = Mathf.Max(0f, muzzleLight.intensity - dt * 120f);
+        if (flash != null && flash.activeSelf && Time.time > tracerHideAt) flash.SetActive(false);
+
+        // 后坐力回弹
+        kick = Mathf.Lerp(kick, 0f, dt * 10f);
+        kickRot = Mathf.Lerp(kickRot, 0f, dt * 9f);
+        fovKick = Mathf.Lerp(fovKick, 0f, dt * 8f);
+        switchAnim = Mathf.Lerp(switchAnim, 0f, dt * 8f);
+
+        // 换弹动作进度
+        if (reloading)
+        {
+            float t = 1f - Mathf.Clamp01((reloadEnd - Time.time) / ReloadTime);
+            reloadAnim = Mathf.Sin(t * Mathf.PI);
+        }
+        else reloadAnim = Mathf.Lerp(reloadAnim, 0f, dt * 10f);
+
+        AnimateViewmodel(aimHeld, dt);
+    }
+
+    bool fireLatch;
+
+    void AnimateViewmodel(bool aimHeld, float dt)
+    {
+        if (viewRoot == null) return;
+        AimBlend = Mathf.MoveTowards(AimBlend, aimHeld ? 1f : 0f, dt * 7f);
+
+        Vector3 hip = new Vector3(0.23f, -0.19f, 0.40f);
+        Vector3 ads = new Vector3(0.0f, -0.115f, 0.30f);
+        Vector3 pos = Vector3.Lerp(hip, ads, AimBlend);
+        pos += new Vector3(0f, -0.12f * reloadAnim, -0.06f * reloadAnim);
+        pos += new Vector3(0f, 0.02f * Mathf.Sin(Time.time * 2f), -kick * 0.09f);
+        pos += new Vector3(0f, -0.30f * switchAnim, 0f);
+
+        Quaternion rot = Quaternion.Euler(
+            -kickRot * 3.2f + 26f * reloadAnim + 40f * switchAnim,
+            2.2f * (1f - AimBlend) + 14f * reloadAnim,
+            -1.6f * (1f - AimBlend));
+
+        viewRoot.localPosition = Vector3.Lerp(viewRoot.localPosition, pos, dt * 18f);
+        viewRoot.localRotation = Quaternion.Slerp(viewRoot.localRotation, rot, dt * 16f);
+
+        bool show = ViewmodelVisible && !ThirdPerson;
+        for (int i = 0; i < viewModels.Length; i++)
+        {
+            if (viewModels[i] == null) continue;
+            bool on = show && i == Current;
+            if (viewModels[i].activeSelf != on) viewModels[i].SetActive(on);
+        }
+        for (int i = 0; i < worldModels.Length; i++)
+        {
+            if (worldModels[i] == null) continue;
+            bool on = ThirdPerson && i == Current;
+            if (worldModels[i].activeSelf != on) worldModels[i].SetActive(on);
+        }
     }
 
     void Fire()
@@ -92,25 +322,30 @@ public class WeaponSystem : MonoBehaviour
         if (InMag <= 0)
         {
             StartReload();
+            NextFire();
             return;
         }
 
-        nextFireTime = Time.time + 60f / Mathf.Max(1f, g.RPM);
         InMag--;
+        NextFire();
+        kick = 1f;
+        kickRot = g.Recoil * Random.Range(0.85f, 1.2f);
+        fovKick = 2.5f;
 
-        // 后坐力 + 散布
-        player.ApplyRecoil(g.Recoil * Random.Range(0.75f, 1.25f));
+        player.ApplyRecoil(g.Recoil * Random.Range(0.8f, 1.15f));
+
         Vector3 dir = player.Cam.transform.forward;
-        float spread = g.Spread * 0.012f;
-        dir += new Vector3(Random.Range(-spread, spread), Random.Range(-spread, spread), Random.Range(-spread, spread));
+        float spread = g.Spread * 0.010f * (1f - AimBlend * 0.55f);
+        dir += player.Cam.transform.right * Random.Range(-spread, spread)
+             + player.Cam.transform.up * Random.Range(-spread, spread);
         dir.Normalize();
 
         Vector3 origin = player.Cam.transform.position;
+        Vector3 end = origin + dir * g.Range;
         RaycastHit hit;
-        Vector3 endPoint = origin + dir * 600f;
-        if (Physics.Raycast(origin, dir, out hit, 600f, ~0, QueryTriggerInteraction.Ignore))
+        if (Physics.Raycast(origin, dir, out hit, g.Range, ~0, QueryTriggerInteraction.Ignore))
         {
-            endPoint = hit.point;
+            end = hit.point;
             var bot = hit.collider.GetComponentInParent<BotAI>();
             if (bot != null)
             {
@@ -123,66 +358,81 @@ public class WeaponSystem : MonoBehaviour
             }
         }
 
-        // 弹道拖尾
+        if (flash != null)
+        {
+            flash.SetActive(true);
+            flash.transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+        }
+        if (muzzleLight != null) muzzleLight.intensity = 2.4f;
+
         if (tracer != null)
         {
             tracer.enabled = true;
-            tracer.SetPosition(0, origin + dir * 0.6f + player.Cam.transform.right * 0.15f);
-            tracer.SetPosition(1, endPoint);
+            Vector3 from = player.Cam.transform.position + player.Cam.transform.forward * 0.6f
+                         + player.Cam.transform.right * 0.18f - player.Cam.transform.up * 0.12f;
+            tracer.SetPosition(0, from);
+            tracer.SetPosition(1, end);
             tracerHideAt = Time.time + 0.05f;
         }
+        if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.85f);
 
-        if (muzzleLight != null) muzzleLight.intensity = 6f;
         if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
     }
 
-    static void SpawnImpact(Vector3 point, Vector3 normal)
+    void NextFire()
     {
-        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        go.name = "Impact";
-        Object.Destroy(go.GetComponent<Collider>());
-        go.transform.position = point + normal * 0.05f;
-        go.transform.localScale = Vector3.one * 0.12f;
-        var mr = go.GetComponent<MeshRenderer>();
-        var impactMat = MeshUtils.Mat(new Color(0.9f, 0.85f, 0.6f));
-        if (impactMat != null) mr.material = impactMat;
-        Object.Destroy(go, 1.2f);
+        nextFireTime = Time.time + 60f / Mathf.Max(1f, CurrentGun.RPM);
     }
 
-    void StartReload()
+    static List<GameObject> decals = new List<GameObject>();
+
+    void SpawnImpact(Vector3 point, Vector3 normal)
     {
-        Gun g = CurrentGun;
-        if (reloading || InMag >= g.Mag || Reserve <= 0) return;
+        var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Object.Destroy(go.GetComponent<Collider>());
+        go.name = "Impact";
+        go.transform.position = point + normal * 0.01f;
+        go.transform.rotation = Quaternion.LookRotation(-normal);
+        go.transform.localScale = Vector3.one * 0.16f;
+        var mr = go.GetComponent<MeshRenderer>();
+        var m = MeshUtils.Mat(new Color(0.08f, 0.07f, 0.06f, 0.9f), MeshUtils.SpriteShaders);
+        if (m != null) { m.mainTexture = MeshUtils.CircleSprite().texture; mr.sharedMaterial = m; }
+        decals.Add(go);
+        if (decals.Count > 40)
+        {
+            Destroy(decals[0]);
+            decals.RemoveAt(0);
+        }
+    }
+
+    public void StartReload()
+    {
+        if (reloading) return;
+        if (InMag >= CurrentGun.Mag || Reserve <= 0) return;
         reloading = true;
         reloadEnd = Time.time + ReloadTime;
-        if (HudUI.Instance != null) HudUI.Instance.Toast("换弹中…");
+        if (audioSrc != null && boltClip != null) audioSrc.PlayOneShot(boltClip, 0.7f);
     }
 
     void FinishReload()
     {
-        Gun g = CurrentGun;
-        int need = g.Mag - InMag;
+        reloading = false;
+        int need = CurrentGun.Mag - InMag;
         int take = Mathf.Min(need, Reserve);
         InMag += take;
         Reserve -= take;
-        reloading = false;
         if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
     }
 
     void Switch()
     {
+        viewModels[Current].SetActive(false);
+        if (worldModels[Current] != null) worldModels[Current].SetActive(false);
         Current = (Current + 1) % Guns.Length;
-        InMag = CurrentGun.Mag;
-        Reserve = Mathf.Min(Reserve, CurrentGun.ReserveMax);
-        if (Reserve <= 0) Reserve = CurrentGun.ReserveMax / 2;
+        InMag = Guns[Current].Mag;
+        Reserve = Mathf.Max(Reserve, Guns[Current].Mag * 2);
+        switchAnim = 1f;
         reloading = false;
-        nextFireTime = Time.time + 0.4f;
-        if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
-    }
-
-    public void AddAmmo(int amount)
-    {
-        Reserve = Mathf.Min(CurrentGun.ReserveMax, Reserve + amount);
         if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
     }
 }
