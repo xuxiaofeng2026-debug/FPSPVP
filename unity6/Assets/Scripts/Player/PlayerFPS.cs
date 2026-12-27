@@ -38,6 +38,7 @@ public class PlayerFPS : MonoBehaviour
     public bool JumpQueued;
     public bool ReloadRequested;
     public bool SwapRequested;
+    public bool IsRemote; // 由联机层设置；单机恒为 false
     public bool ThrowFragQueued;
     public bool ThrowSmokeQueued;
     public bool SprintHeld;
