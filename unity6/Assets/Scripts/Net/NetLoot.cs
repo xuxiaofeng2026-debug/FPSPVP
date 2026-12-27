@@ -61,7 +61,7 @@ namespace COVEPVP.Net
         public void CmdPickupServerRpc(ServerRpcParams p = default)
         {
             if (NetworkManager.Singleton != null &&
-                NetworkManager.Singleton.ConnectedClients.TryGetValue(p.Receive.SenderConnectionId, out var client) &&
+                NetworkManager.Singleton.ConnectedClients.TryGetValue(p.Receive.SenderClientId, out var client) &&
                 client.PlayerObject != null)
             {
                 var player = client.PlayerObject.GetComponent<NetPlayer>();
