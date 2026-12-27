@@ -15,7 +15,7 @@ public class HudUI : MonoBehaviour
 
     Text ammoText, weaponNameText, aliveText, phaseText, killText, toastText, chuteText, endTitle, endSub, tipText, healthNum, stateText, compassText;
     Image healthFill, armorFill, hurtFlash, hitMarker;
-    RectTransform joyBase, joyKnob, fireRect, jumpRect, reloadRect, swapRect, restartRect, endPanel, aimRect, viewRect;
+    RectTransform joyBase, joyKnob, fireRect, jumpRect, reloadRect, swapRect, restartRect, endPanel, aimRect, viewRect, fragRect, smokeRect;
 
     int joyId = -1, fireId = -1, lookId = -1, aimId = -1;
     Vector2 joyOrigin, fireLast, lookLast;
@@ -183,6 +183,11 @@ public class HudUI : MonoBehaviour
         viewRect = Panel("ViewBtn", new Color(1f, 1f, 1f, 0.18f), new Vector2(1f, 0f), new Vector2(-760f, 460f), new Vector2(130f, 130f), true).rectTransform;
         Label("ViewText", "视角", 24, Color.white, new Vector2(1f, 0f), new Vector2(-760f, 460f), new Vector2(140f, 42f), TextAnchor.MiddleCenter);
 
+        fragRect = Panel("FragBtn", new Color(1f, 0.75f, 0.3f, 0.24f), new Vector2(1f, 0f), new Vector2(-960f, 270f), new Vector2(140f, 140f), true).rectTransform;
+        Label("FragText", "手雷", 24, Color.white, new Vector2(1f, 0f), new Vector2(-960f, 270f), new Vector2(150f, 44f), TextAnchor.MiddleCenter);
+        smokeRect = Panel("SmokeBtn", new Color(0.75f, 0.78f, 0.72f, 0.24f), new Vector2(1f, 0f), new Vector2(-960f, 440f), new Vector2(140f, 140f), true).rectTransform;
+        Label("SmokeText", "烟雾", 24, Color.white, new Vector2(1f, 0f), new Vector2(-960f, 440f), new Vector2(150f, 44f), TextAnchor.MiddleCenter);
+
         reloadRect = Panel("ReloadBtn", new Color(1f, 1f, 1f, 0.22f), new Vector2(1f, 0f), new Vector2(-250f, 500f), new Vector2(140f, 140f), true).rectTransform;
         Label("ReloadText", "换弹", 28, Color.white, new Vector2(1f, 0f), new Vector2(-250f, 500f), new Vector2(150f, 44f), TextAnchor.MiddleCenter);
 
@@ -199,6 +204,8 @@ public class HudUI : MonoBehaviour
             swapRect.gameObject.SetActive(false);
             aimRect.gameObject.SetActive(false);
             viewRect.gameObject.SetActive(false);
+            fragRect.gameObject.SetActive(false);
+            smokeRect.gameObject.SetActive(false);
             tipText.text = "WASD 移动 · 左键开火 · 右键开镜 · V 视角 · R 换弹 · F 跳伞/开伞";
         }
     }
@@ -254,6 +261,8 @@ public class HudUI : MonoBehaviour
                     continue;
                 }
                 if (Hit(viewRect, pos)) { Player.ToggleView(); continue; }
+                if (Hit(fragRect, pos)) { Player.ThrowFragQueued = true; continue; }
+                if (Hit(smokeRect, pos)) { Player.ThrowSmokeQueued = true; continue; }
                 if (Hit(aimRect, pos) && aimId < 0) { aimId = t.fingerId; Player.AimHeld = true; continue; }
                 if (Hit(reloadRect, pos)) { Player.ReloadRequested = true; continue; }
                 if (Hit(swapRect, pos)) { Player.SwapRequested = true; continue; }

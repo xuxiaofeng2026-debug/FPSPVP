@@ -37,11 +37,24 @@ public static class Art
         return t;
     }
 
+    /// <summary>优先加载 Resources/Tex 下的真实 PBR 贴图（CC0 扫描素材），缺失时回退程序化贴图。</summary>
+    public static Texture2D Real(string name)
+    {
+        string key = "real_" + name;
+        Texture2D t;
+        if (texs.TryGetValue(key, out t) && t != null) return t;
+        try { t = Resources.Load<Texture2D>("Tex/" + name); } catch { t = null; }
+        if (t != null) texs[key] = t;
+        return t;
+    }
+
     static Color Mul(Color c, float f) { return new Color(c.r * f, c.g * f, c.b * f, c.a); }
 
     // ---------------------------------------------------------------- 各类贴图
     public static Texture2D GrassTex()
     {
+        var real = Real("grass");
+        if (real != null) return real;
         return Make("grass", 256, (u, v) =>
         {
             float n = Fbm(u * 9f, v * 9f, 4);
@@ -57,6 +70,8 @@ public static class Art
 
     public static Texture2D AsphaltTex()
     {
+        var real = Real("road");
+        if (real != null) return real;
         return Make("asphalt", 256, (u, v) =>
         {
             float n = Fbm(u * 14f, v * 14f, 4);
@@ -72,6 +87,8 @@ public static class Art
 
     public static Texture2D SandTex()
     {
+        var real = Real("sand");
+        if (real != null) return real;
         return Make("sand", 256, (u, v) =>
         {
             float n = Fbm(u * 16f, v * 16f, 4);
@@ -84,6 +101,8 @@ public static class Art
 
     public static Texture2D RockTex()
     {
+        var real = Real("rock");
+        if (real != null) return real;
         return Make("rock", 256, (u, v) =>
         {
             float n = Fbm(u * 7f, v * 7f, 5);
@@ -96,6 +115,8 @@ public static class Art
 
     public static Texture2D ConcreteTex()
     {
+        var real = Real("concrete");
+        if (real != null) return real;
         return Make("concrete", 256, (u, v) =>
         {
             float n = Fbm(u * 8f, v * 8f, 4);
@@ -111,6 +132,8 @@ public static class Art
 
     public static Texture2D MetalTex()
     {
+        var real = Real("metal");
+        if (real != null) return real;
         return Make("metal", 256, (u, v) =>
         {
             float brushed = Fbm(u * 3f, v * 140f, 3);
@@ -123,6 +146,8 @@ public static class Art
 
     public static Texture2D WoodTex()
     {
+        var real = Real("wood");
+        if (real != null) return real;
         return Make("wood", 256, (u, v) =>
         {
             float grain = Mathf.Sin((v * 26f + Fbm(u * 5f, v * 5f, 3) * 6f) * Mathf.PI) * 0.5f + 0.5f;

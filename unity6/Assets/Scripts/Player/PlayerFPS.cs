@@ -14,6 +14,7 @@ public class PlayerFPS : MonoBehaviour
     public ErangelGenerator World;
     public Camera Cam;
     public WeaponSystem Weapon;
+    public GrenadeSystem Grenade;
     public HumanRig Body;
     public TransportPlane Plane;
     public ParachuteRig Chute;
@@ -37,14 +38,12 @@ public class PlayerFPS : MonoBehaviour
     public bool JumpQueued;
     public bool ReloadRequested;
     public bool SwapRequested;
+    public bool ThrowFragQueued;
+    public bool ThrowSmokeQueued;
     public bool SprintHeld;
     public float Sensitivity = 0.12f;
 
     public bool ThirdPerson;
-
-    /// <summary>联机时为远端玩家：跳过本地输入与自主移动，姿态由 NetPlayer 复制驱动。</summary>
-    [HideInInspector] public bool IsRemote;
-
     public bool IsMobile
     {
         get
@@ -140,6 +139,8 @@ public class PlayerFPS : MonoBehaviour
 
         Weapon = gameObject.AddComponent<WeaponSystem>();
         Weapon.Init(this);
+        Grenade = gameObject.AddComponent<GrenadeSystem>();
+        Grenade.Init(this);
 
         Mode = State.Plane;
         Landed = false;
@@ -147,10 +148,6 @@ public class PlayerFPS : MonoBehaviour
 
     void Update()
     {
-        if (IsRemote) return;
-        // 联机网络预制体在未完成 Init 前，World/Cam/Body 都还没装配，直接跳过避免空引用。
-        if (World == null && Cam == null && Body == null) return;
-
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
@@ -197,6 +194,8 @@ public class PlayerFPS : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Alpha2)) SwapRequested = true;
         if (Input.GetKeyDown(KeyCode.V)) ToggleView();
         if (Input.GetKeyDown(KeyCode.F)) RequestJump();
+        if (Input.GetKeyDown(KeyCode.G)) ThrowFragQueued = true;
+        if (Input.GetKeyDown(KeyCode.T)) ThrowSmokeQueued = true;
         if (Input.GetKeyDown(KeyCode.Return)) Restart();
     }
 
@@ -360,6 +359,13 @@ public class PlayerFPS : MonoBehaviour
         Body.SetVisible(ThirdPerson);
 
         if (Weapon != null) Weapon.Tick(FireHeld, AimHeld, ReloadRequested, SwapRequested, dt);
+        if (Grenade != null)
+        {
+            if (ThrowFragQueued) Grenade.Throw(false);
+            if (ThrowSmokeQueued) Grenade.Throw(true);
+            ThrowFragQueued = false;
+            ThrowSmokeQueued = false;
+        }
         ReloadRequested = false;
         SwapRequested = false;
         bob += dt * planar * 1.6f;
