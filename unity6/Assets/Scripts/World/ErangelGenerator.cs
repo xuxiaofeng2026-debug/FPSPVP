@@ -60,7 +60,7 @@ public class ErangelGenerator : MonoBehaviour
     // ---------------------------------------------------------------- 入口（分帧）
     public IEnumerator GenerateCo(Action<float, string> report)
     {
-        Random.InitState(20261227);
+        UnityEngine.Random.InitState(20261227);
 
         yield return Step(report, 0.03f, "生成地表材质", CreateMaterials);
         yield return Step(report, 0.06f, "规划据点与公路", () => { SetupPoi(); SetupRoads(); });
