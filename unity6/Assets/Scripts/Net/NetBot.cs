@@ -156,8 +156,8 @@ namespace COVEPVP.Net
             go.transform.position = pos;
             go.AddComponent<NetworkObject>();
             var bot = go.AddComponent<NetBot>();
-            bot.NetTeam.Value = team;
             bot.NetworkObject.Spawn();
+            bot.NetTeam.Value = team;
             return bot;
         }
     }
