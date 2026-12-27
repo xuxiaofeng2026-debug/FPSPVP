@@ -196,20 +196,28 @@ public class ErangelGenerator : MonoBehaviour
 
     float LandValue(float x, float z)
     {
-        float land = Blob(x, z, 4000f, 4450f, 3050f, 2560f, 3.2f);            // 主岛
-        land = Mathf.Max(land, Blob(x, z, 1900f, 7250f, 880f, 760f, 2.4f));   // 西北 Zharki 岬角
-        land = Mathf.Max(land, Blob(x, z, 3300f, 7350f, 900f, 540f, 2.4f));   // 北岸 Severny
-        land = Mathf.Max(land, Blob(x, z, 6650f, 5200f, 880f, 980f, 2.4f));   // 东岸 Yasnaya
-        land = Mathf.Max(land, Blob(x, z, 6100f, 3200f, 930f, 980f, 2.4f));   // 东南 Mylta
-        land = Mathf.Max(land, Blob(x, z, 1500f, 2700f, 800f, 880f, 2.4f));   // 西南 Primorsk
-        land = Mathf.Max(land, Blob(x, z, 1650f, 5550f, 680f, 780f, 2.4f));   // 西岸 Georgopol
-        land = Mathf.Max(land, Blob(x, z, 4900f, 1000f, 1280f, 740f, 2.2f));  // 南部军事基地岛
+        float land = Blob(x, z, 4000f, 4450f, 2960f, 2500f, 3.0f);          // 主岛
+        land = Mathf.Max(land, Blob(x, z, 1980f, 5580f, 760f, 860f, 2.3f));  // 西岸 Georgopol
+        land = Mathf.Max(land, Blob(x, z, 1900f, 7250f, 760f, 700f, 2.3f));  // 西北 Zharki 岬角
+        land = Mathf.Max(land, Blob(x, z, 3300f, 7350f, 880f, 500f, 2.3f));  // 北岸 Severny
+        land = Mathf.Max(land, Blob(x, z, 4600f, 7100f, 760f, 620f, 2.3f));  // 北部山地 Stalber
+        land = Mathf.Max(land, Blob(x, z, 5900f, 6600f, 900f, 720f, 2.3f));  // 东北岸
+        land = Mathf.Max(land, Blob(x, z, 6420f, 6950f, 820f, 700f, 2.3f));  // Kameshki 一带
+        land = Mathf.Max(land, Blob(x, z, 6650f, 5250f, 840f, 900f, 2.3f));  // 东岸 Yasnaya
+        land = Mathf.Max(land, Blob(x, z, 6480f, 2320f, 760f, 700f, 2.3f));  // 东南 Mylta Power
+        land = Mathf.Max(land, Blob(x, z, 6100f, 3300f, 880f, 860f, 2.3f));  // 东南 Mylta
+        land = Mathf.Max(land, Blob(x, z, 1480f, 2620f, 760f, 820f, 2.3f));  // 西南 Primorsk
+        land = Mathf.Max(land, Blob(x, z, 1680f, 1880f, 620f, 560f, 2.3f));  // 西南 Ferry Pier
+        land = Mathf.Max(land, Blob(x, z, 4900f, 1000f, 1240f, 720f, 2.2f)); // 南部索斯诺夫卡军事基地岛
+        land = Mathf.Min(land * 1.05f, 1f);
 
         float n = Mathf.PerlinNoise(x * 0.00075f + 13f, z * 0.00075f + 7f);
-        land += (n - 0.5f) * 0.10f;
+        land += (n - 0.5f) * 0.14f;
+        float n2 = Mathf.PerlinNoise(x * 0.0022f + 41f, z * 0.0022f + 17f);
+        land += (n2 - 0.5f) * 0.05f;
 
         // 两岛之间的海峡
-        if (z > 1780f && z < 1960f && x > 3100f && x < 5950f) land = Mathf.Min(land, -0.06f);
+        if (z > 1780f && z < 1960f && x > 3050f && x < 5960f) land = Mathf.Min(land, -0.06f);
 
         return land;
     }
