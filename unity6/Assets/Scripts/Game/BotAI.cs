@@ -40,8 +40,8 @@ public class BotAI : MonoBehaviour
 
     void Build()
     {
-        var mat = new Material(Shader.Find("Standard"));
-        mat.color = new Color(0.35f, 0.30f, 0.26f);
+        var mat = MeshUtils.Mat(new Color(0.35f, 0.30f, 0.26f));
+        if (mat != null) mat.color = new Color(0.35f, 0.30f, 0.26f);
 
         GameObject torso = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         torso.transform.SetParent(transform, false);
@@ -55,15 +55,15 @@ public class BotAI : MonoBehaviour
         head.transform.localPosition = new Vector3(0f, 1.72f, 0f);
         head.transform.localScale = Vector3.one * 0.42f;
         Object.Destroy(head.GetComponent<Collider>());
-        var hm = new Material(Shader.Find("Standard"));
-        hm.color = new Color(0.62f, 0.48f, 0.38f);
+        var hm = MeshUtils.Mat(new Color(0.62f, 0.48f, 0.38f));
+        if (hm != null) hm.color = new Color(0.62f, 0.48f, 0.38f);
         head.GetComponent<MeshRenderer>().sharedMaterial = hm;
 
         body = torso.transform;
 
         var tgo = new GameObject("BotTracer");
         tracer = tgo.AddComponent<LineRenderer>();
-        tracer.material = new Material(Shader.Find("Sprites/Default"));
+        tracer.material = MeshUtils.Mat(Color.white, MeshUtils.SpriteShaders);
         tracer.startColor = new Color(1f, 0.35f, 0.3f, 0.8f);
         tracer.endColor = new Color(1f, 0.35f, 0.3f, 0f);
         tracer.startWidth = 0.05f;

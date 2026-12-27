@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -9,13 +10,16 @@ public static class BuildAndroid
     public static void Build()
     {
         COVEPVPSetup.EnsureScene();
+        COVEPVPSetup.EnsureShaders();
         COVEPVPSetup.ApplyAndroidSettings();
 
-        // 先用 Mono + ARMv7 快速出包验证，后续可切 IL2CPP + ARM64
+        // 64 位包：IL2CPP + ARM64
         try
         {
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
-            Debug.Log("[COVEPVP] targetArchitectures = " + PlayerSettings.Android.targetArchitectures);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            Debug.Log("[COVEPVP] backend=" + PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) +
+                      " arch=" + PlayerSettings.Android.targetArchitectures);
         }
         catch (System.Exception e)
         {

@@ -40,6 +40,66 @@ public static class MeshUtils
         return mesh;
     }
 
+    // ---------------------------------------------------------------- 材质（带兜底链，避免打包后着色器被剥离导致黑屏）
+    public static readonly string[] SolidShaders =
+    {
+        "Standard", "Legacy Shaders/Diffuse", "Mobile/Diffuse", "Unlit/Texture", "Sprites/Default"
+    };
+    public static readonly string[] SpriteShaders =
+    {
+        "Sprites/Default", "Unlit/Transparent", "UI/Default", "Standard"
+    };
+    public static readonly string[] TransparentShaders =
+    {
+        "Unlit/Transparent", "Sprites/Default", "UI/Default", "Standard"
+    };
+
+    public static Shader FindShader(params string[] names)
+    {
+        if (names != null)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (string.IsNullOrEmpty(names[i])) continue;
+                Shader s = null;
+                try { s = Shader.Find(names[i]); } catch { }
+                if (s == null)
+                {
+                    string key = names[i];
+                    try { s = Resources.Load<Shader>(key); } catch { }
+                }
+                if (s != null) return s;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>永远返回可用材质（拿不到任何着色器时退回引擎内置 Default-Material）。</summary>
+    public static Material Mat(Color color, params string[] shaders)
+    {
+        Shader sh = FindShader((shaders != null && shaders.Length > 0) ? shaders : SolidShaders);
+        Material m = null;
+        if (sh != null)
+        {
+            try { m = new Material(sh); } catch { m = null; }
+        }
+        if (m == null)
+        {
+            try
+            {
+                var builtin = Resources.GetBuiltinResource<Material>("Default-Material.mat");
+                if (builtin == null) builtin = Resources.GetBuiltinResource<Material>("Default-Diffuse.mat");
+                if (builtin != null) m = new Material(builtin);
+            }
+            catch { }
+        }
+        if (m == null) return null;
+        if (m.HasProperty("_Color")) m.color = color;
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.08f);
+        return m;
+    }
+
     public static Texture2D SolidTexture(Color color, int size = 8)
     {
         Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);

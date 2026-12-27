@@ -45,6 +45,12 @@ public class PlayerFPS : MonoBehaviour
 
     public float LastHurtAgo { get { return Time.time - lastHurt; } }
 
+    float GroundY(Vector3 p)
+    {
+        if (World == null) return 0f;
+        return World.SampleHeight(p);
+    }
+
     public void Init(ErangelGenerator world)
     {
         World = world;
@@ -60,7 +66,7 @@ public class PlayerFPS : MonoBehaviour
         Armor = 0f;
 
         Vector3 spawn = new Vector3(Random.Range(1800f, 6200f), 0f, Random.Range(1800f, 6200f));
-        spawn.y = world.SampleHeight(spawn) + 420f;
+        spawn.y = GroundY(spawn) + 420f;
         transform.position = spawn;
         yaw = Random.value * 360f;
         transform.rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -136,7 +142,7 @@ public class PlayerFPS : MonoBehaviour
 
     void UpdateParachute()
     {
-        Altitude = transform.position.y - World.SampleHeight(transform.position);
+        Altitude = transform.position.y - GroundY(transform.position);
         if (Altitude < 200f && !ChuteOpen) ChuteOpen = true;
         if (JumpQueued) ChuteOpen = true;
         JumpQueued = false;
@@ -150,7 +156,7 @@ public class PlayerFPS : MonoBehaviour
         if (Altitude <= 1.4f)
         {
             Vector3 p = transform.position;
-            p.y = World.SampleHeight(p) + 0.4f;
+            p.y = GroundY(p) + 0.4f;
             transform.position = p;
             Landed = true;
             ChuteOpen = false;

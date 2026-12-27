@@ -67,14 +67,73 @@ public static class COVEPVPSetup
         try { PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)34; }
         catch (System.Exception e) { Debug.LogWarning("[COVEPVP] targetSdk：" + e.Message); }
 
-        try { PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x); }
+        // 64 位：IL2CPP + ARM64（Unity 2022 里 Mono 不支持 ARM64）
+        try { PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP); }
         catch (System.Exception e) { Debug.LogWarning("[COVEPVP] 脚本后端：" + e.Message); }
 
-        try { PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7; }
+        try { PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64; }
         catch (System.Exception e) { Debug.LogWarning("[COVEPVP] 目标架构：" + e.Message); }
 
+        try { PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low); }
+        catch (System.Exception e) { Debug.LogWarning("[COVEPVP] 代码裁剪：" + e.Message); }
+
+        try { PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release); }
+        catch (System.Exception e) { Debug.LogWarning("[COVEPVP] IL2CPP 配置：" + e.Message); }
+
         try { PlayerSettings.colorSpace = ColorSpace.Gamma; } catch { }
-        try { PlayerSettings.stripEngineCode = true; } catch { }
+        try { PlayerSettings.stripEngineCode = false; } catch { }
+        try { PlayerSettings.graphicsJobs = false; } catch { }
+
+        EnsureShaders();
+    }
+
+    /// <summary>
+    /// 把运行时用到的着色器塞进 Graphics 的 Always Included Shaders。
+    /// 不加这一步，打包后 Shader.Find("Standard") 会返回 null，游戏就是一片黑。
+    /// </summary>
+    public static void EnsureShaders()
+    {
+        string[] want =
+        {
+            "Standard", "Unlit/Texture", "Unlit/Transparent", "Sprites/Default",
+            "UI/Default", "Legacy Shaders/Diffuse", "Mobile/Diffuse"
+        };
+        try
+        {
+            var objs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            if (objs == null || objs.Length == 0)
+            {
+                Debug.LogWarning("[COVEPVP] 读不到 GraphicsSettings.asset");
+                return;
+            }
+            var so = new SerializedObject(objs[0]);
+            var arr = so.FindProperty("m_AlwaysIncludedShaders");
+            if (arr == null)
+            {
+                Debug.LogWarning("[COVEPVP] 找不到 m_AlwaysIncludedShaders");
+                return;
+            }
+            for (int w = 0; w < want.Length; w++)
+            {
+                Shader sh = Shader.Find(want[w]);
+                if (sh == null) continue;
+                bool has = false;
+                for (int i = 0; i < arr.arraySize; i++)
+                {
+                    if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh) { has = true; break; }
+                }
+                if (has) continue;
+                arr.InsertArrayElementAtIndex(arr.arraySize);
+                arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh;
+                Debug.Log("[COVEPVP] 已内置着色器 " + want[w]);
+            }
+            so.ApplyModifiedProperties();
+            AssetDatabase.SaveAssets();
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("[COVEPVP] 内置着色器设置失败：" + e.Message);
+        }
     }
 
     [MenuItem("COVEPVP/打开主场景")]

@@ -63,7 +63,7 @@ public class WeaponSystem : MonoBehaviour
         var tgo = new GameObject("Tracer");
         tgo.transform.SetParent(null);
         tracer = tgo.AddComponent<LineRenderer>();
-        tracer.material = new Material(Shader.Find("Sprites/Default"));
+        tracer.material = MeshUtils.Mat(Color.white, MeshUtils.SpriteShaders);
         tracer.startColor = new Color(1f, 0.9f, 0.6f, 0.85f);
         tracer.endColor = new Color(1f, 0.9f, 0.6f, 0f);
         tracer.startWidth = 0.06f;
@@ -144,8 +144,8 @@ public class WeaponSystem : MonoBehaviour
         go.transform.position = point + normal * 0.05f;
         go.transform.localScale = Vector3.one * 0.12f;
         var mr = go.GetComponent<MeshRenderer>();
-        mr.material = new Material(Shader.Find("Standard"));
-        mr.material.color = new Color(0.9f, 0.85f, 0.6f);
+        var impactMat = MeshUtils.Mat(new Color(0.9f, 0.85f, 0.6f));
+        if (impactMat != null) mr.material = impactMat;
         Object.Destroy(go, 1.2f);
     }
 

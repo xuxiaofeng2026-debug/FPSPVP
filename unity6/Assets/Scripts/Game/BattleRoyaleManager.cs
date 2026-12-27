@@ -86,12 +86,19 @@ public class BattleRoyaleManager : MonoBehaviour
         var col = go.GetComponent<Collider>();
         col.isTrigger = true;
 
-        var mat = new Material(Shader.Find("Standard"));
-        mat.color = type == 0 ? new Color(0.9f, 0.8f, 0.25f)
+        var mat = MeshUtils.Mat(Color.white);
+        Color lootColor = type == 0 ? new Color(0.9f, 0.8f, 0.25f)
                   : type == 1 ? new Color(0.85f, 0.25f, 0.25f)
                   : new Color(0.25f, 0.5f, 0.9f);
-        mat.EnableKeyword("_EMISSION");
-        mat.SetColor("_EmissionColor", mat.color * 0.4f);
+        if (mat != null)
+        {
+            if (mat.HasProperty("_Color")) mat.color = lootColor;
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", lootColor * 0.4f);
+            }
+        }
         go.GetComponent<MeshRenderer>().sharedMaterial = mat;
 
         loots.Add(new Loot { go = go, type = type });
@@ -127,8 +134,8 @@ public class BattleRoyaleManager : MonoBehaviour
         mf.sharedMesh = ring;
 
         var tex = MeshUtils.SolidTexture(new Color(0.25f, 0.45f, 1f, 0.28f), 4);
-        var mat = new Material(Shader.Find("Unlit/Transparent"));
-        mat.mainTexture = tex;
+        var mat = MeshUtils.Mat(Color.white, MeshUtils.TransparentShaders);
+        if (mat != null) mat.mainTexture = tex;
         mr.sharedMaterial = mat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
