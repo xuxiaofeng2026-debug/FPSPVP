@@ -423,6 +423,13 @@ public class WeaponSystem : MonoBehaviour
         }
     }
 
+    public void AddAmmo(int amount)
+    {
+        if (amount <= 0) return;
+        Reserve = Mathf.Min(CurrentGun.ReserveMax, Reserve + amount);
+        if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
+    }
+
     public void StartReload()
     {
         if (reloading) return;
