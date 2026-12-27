@@ -55,6 +55,10 @@ public class GameBootstrap : MonoBehaviour
         try { SetupLighting(); }
         catch (Exception e) { BootDiag.Error("光照", e); }
 
+        // 本地设置存档（音量/画质/灵敏度）：读取并应用一次，断线重开保留。
+        try { SettingsStore.Load(); }
+        catch (Exception e) { BootDiag.Error("设置存档", e); }
+
         // 1.5 高清资源包（APK 之外的素材）：命中缓存直接加载，否则下载；失败静默回退内置贴图
         try
         {
@@ -113,6 +117,7 @@ public class GameBootstrap : MonoBehaviour
             var playerGO = new GameObject("Player");
             Player = playerGO.AddComponent<PlayerFPS>();
             Player.Init(World);
+            SettingsStore.ApplyTo(Player);
             if (Player.Cam != null)
             {
                 Player.Cam.clearFlags = CameraClearFlags.SolidColor;
@@ -146,6 +151,10 @@ public class GameBootstrap : MonoBehaviour
             {
                 Hud = gameObject.AddComponent<HudUI>();
                 Hud.Init(Player, BR);
+
+                // 俯视小地图（纯表现层）：队友/敌方/安全圈/空投。
+                var radar = gameObject.AddComponent<MinimapRadar>();
+                radar.Init(Player.transform);
             }
             catch (Exception e) { BootDiag.Error("HUD", e); }
         }

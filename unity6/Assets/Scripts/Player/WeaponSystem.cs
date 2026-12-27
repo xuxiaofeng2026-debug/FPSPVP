@@ -359,6 +359,17 @@ public class WeaponSystem : MonoBehaviour
         dir.Normalize();
 
         Vector3 origin = player.Cam.transform.position;
+
+        // 联机模式：命中判定交给 NGO 服务器，本地只做枪口/曳光手感表现，客户端不自报伤害。
+        if (COVEPVP.Net.NetworkBootstrap.IsOnline && COVEPVP.Net.NetPlayer.Local != null)
+        {
+            COVEPVP.Net.NetPlayer.Local.RequestFire(origin, dir, Current);
+            ShowMuzzleTracer(origin, origin + dir * g.Range);
+            if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.85f);
+            if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
+            return;
+        }
+
         Vector3 end = origin + dir * g.Range;
         RaycastHit hit;
         if (Physics.Raycast(origin, dir, out hit, g.Range, ~0, QueryTriggerInteraction.Ignore))
@@ -376,6 +387,15 @@ public class WeaponSystem : MonoBehaviour
             }
         }
 
+        ShowMuzzleTracer(origin, end);
+        if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.85f);
+
+        if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
+    }
+
+    /// <summary>本地枪口闪光、点光与曳光拖尾（联机/单机共用，纯表现层）。</summary>
+    void ShowMuzzleTracer(Vector3 origin, Vector3 end)
+    {
         if (flash != null)
         {
             flash.SetActive(true);
@@ -386,15 +406,12 @@ public class WeaponSystem : MonoBehaviour
         if (tracer != null)
         {
             tracer.enabled = true;
-            Vector3 from = player.Cam.transform.position + player.Cam.transform.forward * 0.6f
+            Vector3 from = origin + player.Cam.transform.forward * 0.6f
                          + player.Cam.transform.right * 0.18f - player.Cam.transform.up * 0.12f;
             tracer.SetPosition(0, from);
             tracer.SetPosition(1, end);
             tracerHideAt = Time.time + 0.05f;
         }
-        if (audioSrc != null && shotClip != null) audioSrc.PlayOneShot(shotClip, 0.85f);
-
-        if (HudUI.Instance != null) HudUI.Instance.SyncWeapon(this);
     }
 
     void NextFire()

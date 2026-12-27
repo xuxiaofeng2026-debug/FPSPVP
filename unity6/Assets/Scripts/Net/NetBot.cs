@@ -30,6 +30,7 @@ namespace COVEPVP.Net
         float fireTimer;
         Vector3 destination;
         HumanRig rig;
+        NetZone zoneCache;
 
         public override void OnNetworkSpawn()
         {
@@ -59,6 +60,18 @@ namespace COVEPVP.Net
         {
             var target = FindNearestPlayer(out float dist);
 
+            // 安全区：已在圈外时优先向圈内跑，不再巡逻/追猎。
+            if (zoneCache == null) zoneCache = FindObjectOfType<NetZone>();
+            bool outside = false;
+            Vector3 zoneCenter = destination;
+            if (zoneCache != null)
+            {
+                Vector2 rel = new Vector2(transform.position.x - zoneCache.NetCenter.Value.x,
+                    transform.position.z - zoneCache.NetCenter.Value.y);
+                outside = rel.magnitude > zoneCache.NetRadius.Value;
+                zoneCenter = new Vector3(zoneCache.NetCenter.Value.x, 0f, zoneCache.NetCenter.Value.y);
+            }
+
             thinkTimer -= Time.deltaTime;
             if (thinkTimer <= 0f)
             {
@@ -66,7 +79,9 @@ namespace COVEPVP.Net
                 if (dist > 220f || Random.value < 0.15f) PickDestination();
             }
 
-            Vector3 moveTarget = (dist < 130f && target != null) ? target.transform.position : destination;
+            Vector3 moveTarget = outside
+                ? zoneCenter
+                : ((dist < 130f && target != null) ? target.transform.position : destination);
             Vector3 flat = moveTarget - transform.position;
             flat.y = 0f;
 

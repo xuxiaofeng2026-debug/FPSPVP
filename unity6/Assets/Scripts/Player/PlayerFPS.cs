@@ -152,6 +152,10 @@ public class PlayerFPS : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
+        // 远端由 NGO 驱动，本机控制器不处理输入/移动/相机。
+        if (IsRemote) return;
+        if (World == null) return;
+
         if (Mode == State.Dead)
         {
             if (!IsMobile && Input.GetKeyDown(KeyCode.Return)) Restart();

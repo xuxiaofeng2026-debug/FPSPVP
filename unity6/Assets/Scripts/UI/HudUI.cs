@@ -16,6 +16,7 @@ public class HudUI : MonoBehaviour
     Text ammoText, weaponNameText, aliveText, phaseText, killText, toastText, chuteText, endTitle, endSub, tipText, healthNum, stateText, compassText;
     Image healthFill, armorFill, hurtFlash, hitMarker;
     RectTransform joyBase, joyKnob, fireRect, jumpRect, reloadRect, swapRect, restartRect, endPanel, aimRect, viewRect, fragRect, smokeRect;
+    bool recordedEnd;
 
     int joyId = -1, fireId = -1, lookId = -1, aimId = -1;
     Vector2 joyOrigin, fireLast, lookLast;
@@ -49,6 +50,7 @@ public class HudUI : MonoBehaviour
 
         SyncWeapon(Player.Weapon);
         Refresh();
+        recordedEnd = false;
     }
 
     static Font LoadFont()
@@ -323,7 +325,20 @@ public class HudUI : MonoBehaviour
         if (healthFill != null) healthFill.fillAmount = Mathf.Clamp01(Player.Health / Player.MaxHealth);
         if (armorFill != null) armorFill.fillAmount = Mathf.Clamp01(Player.Armor / 100f);
         if (aliveText != null) aliveText.text = "存活 " + (BR.AliveBots + 1);
-        if (phaseText != null) phaseText.text = BR.PhaseText + " · 圈半径 " + Mathf.RoundToInt(BR.CircleRadius) + "m";
+        if (phaseText != null)
+        {
+            var tdm = COVEPVP.Net.TeamDeathmatchDirector.Instance;
+            bool tdmMode = COVEPVP.Net.NetConfig.SelectedMode == COVEPVP.Net.NetConfig.GameMode.TeamDeathmatch;
+            if (tdm != null && tdmMode)
+            {
+                phaseText.text = "红 " + tdm.RedScore.Value + " : " + tdm.BlueScore.Value + " 蓝　剩余 "
+                    + Mathf.CeilToInt(tdm.TimeLeft.Value) + "s";
+            }
+            else
+            {
+                phaseText.text = BR.PhaseText + " · 圈半径 " + Mathf.RoundToInt(BR.CircleRadius) + "m";
+            }
+        }
         if (killText != null) killText.text = "击杀 " + Player.Kills;
         if (healthNum != null) healthNum.text = Mathf.RoundToInt(Player.Health).ToString();
         if (stateText != null)
@@ -403,11 +418,27 @@ public class HudUI : MonoBehaviour
     public void ShowEnd(bool win)
     {
         if (endPanel == null) return;
+        if (!recordedEnd)
+        {
+            recordedEnd = true;
+            int kills = Player != null ? Player.Kills : 0;
+            int totalKills = PlayerPrefs.GetInt("covepvp_total_kills", 0) + kills;
+            int totalWins = PlayerPrefs.GetInt("covepvp_total_wins", 0) + (win ? 1 : 0);
+            int best = Mathf.Max(PlayerPrefs.GetInt("covepvp_best_kills", 0), kills);
+            PlayerPrefs.SetInt("covepvp_total_kills", totalKills);
+            PlayerPrefs.SetInt("covepvp_total_wins", totalWins);
+            PlayerPrefs.SetInt("covepvp_best_kills", best);
+            PlayerPrefs.Save();
+        }
+
         endPanel.gameObject.SetActive(true);
         endTitle.text = win ? "大吉大利" : "你被淘汰了";
+        int remaining = BR != null ? BR.AliveBots + 1 : 0;
         endSub.text = win
             ? "今晚吃鸡 · 击杀 " + Player.Kills + " 人"
-            : "击杀 " + Player.Kills + " 人 · 场上还剩 " + (BR.AliveBots + 1) + " 人";
+            : "击杀 " + Player.Kills + " 人 · 场上还剩 " + remaining + " 人";
+        endSub.text += "　｜　累计 " + PlayerPrefs.GetInt("covepvp_total_kills", 0) + " 杀 · "
+            + PlayerPrefs.GetInt("covepvp_total_wins", 0) + " 胜 · 单局最佳 " + PlayerPrefs.GetInt("covepvp_best_kills", 0);
         if (!Mobile) endSub.text += "　（回车重开）";
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
