@@ -1,0 +1,78 @@
+name: 构建 Unity6 艾伦格 APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'unity6/**'
+      - '.github/workflows/build-unity6-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: 腾出磁盘空间
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk || true
+
+      - uses: actions/cache@v4
+        with:
+          path: unity6/Library
+          key: Library-Unity6-Android-${{ hashFiles('unity6/Packages/**', 'unity6/ProjectSettings/**') }}
+          restore-keys: Library-Unity6-Android-
+
+      - name: 配置 Gradle 重试（规避 Maven 429）
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat >> "$HOME/.gradle/gradle.properties" <<'EOF'
+          systemProp.org.gradle.internal.repository.max.retries=8
+          systemProp.org.gradle.internal.repository.initial.backoff=3000
+          org.gradle.internal.http.connectionTimeout=120000
+          org.gradle.internal.http.socketTimeout=120000
+          EOF
+
+      - name: Unity 构建 Android APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity6
+          targetPlatform: Android
+          buildMethod: BuildAndroid.Build
+          androidExportType: androidPackage
+
+      - name: 查看产物
+        run: ls -lh unity6/build/Android || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COVEPVP-unity6-apk
+          path: unity6/build/Android/*.apk
+
+      - name: 发布到 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          APK=$(find unity6/build -name '*.apk' | head -n1)
+          echo "使用产物: $APK"
+          cp "$APK" COVEPVP-unity6-erangel.apk
+          if ! gh release view unity6-latest --repo "$REPO" >/dev/null 2>&1; then
+            gh release create unity6-latest --repo "$REPO" --title "COVEPVP Unity6 艾伦格版" --notes "Unity 6 艾伦格大逃杀 APK（GitHub Actions 自动构建）"
+          fi
+          gh release view unity6-latest --repo "$REPO" --json assets -q '.assets[].name' | grep -i '\.apk$' | while read -r n; do
+            gh release delete-asset unity6-latest "$n" -y --repo "$REPO" || true
+          done
+          gh release upload unity6-latest COVEPVP-unity6-erangel.apk --clobber --repo "$REPO"
