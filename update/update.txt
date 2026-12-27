@@ -1,3 +1,5 @@
-version=1.6
-pck=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=COVEPVP 小游戏版 1.6：检查更新点一下即检测、暂停面板上移居中、正式更名 COVEPVP 小游戏版
+version=1.8
+pck=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_1.8.pck
+pck2=https://gh-proxy.com/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_1.8.pck
+pck3=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
+notes=COVEPVP 小游戏版 1.8：内置可用云更新地址（多线路自动切换）
