@@ -17,22 +17,29 @@
 | 包 | 用途 |
 |---|---|
 | com.unity.netcode.gameobjects 1.9.1 | 联机网络层（唯一同步层） |
+| com.unity.transport 1.4.0 | UTP 传输（版本锁定，配合 Relay/NGO） |
 | com.unity.services.relay 1.1.1 | Relay 中继分配 |
 | com.unity.services.matchmaker 1.1.5 | 匹配排队（预留接入点） |
 | com.unity.services.authentication 2.7.4 | 匿名登录 |
-| com.unity.services.vivox 16.10.0 | 队伍语音（后续接入） |
-| com.unity.multiplayer.tools 1.1.0 | 联机调试工具 |
 | com.unity.render-pipelines.universal 14.0.11 | URP |
 | com.unity.inputsystem 1.7.0 | 新输入系统（旧 Input 同步保留可用） |
 | com.unity.cinemachine 2.9.7 | 相机/第三人称过肩 |
-| com.unity.terrain-tools 3.0.0-preview | 地形工具 |
-| com.unity.animation.rigging 1.1.1 | 人形 IK/动画骨架 |
 | com.unity.textmeshpro 3.0.6 | HUD 文本 |
-| com.unity.addressables 1.21.20 | 地图分块异步加载 |
 | com.unity.burst 1.8.17 | AI/弹道/Burst 优化 |
-| com.unity.collections 2.1.4 | 原生集合 |
-| com.unity.probuilder 5.2.0 | 原型拼装 |
-| com.unity.timeline 1.7.6 | 开场动画/过场 |
+| com.unity.ugui 2.0.0 | UI |
+| com.unity.collections | 不固定版本，随 Transport 1.4.0 解析为 1.2.4（勿升到 2.x，会触发 Transport 内 Count 调用错配） |
+
+### 暂缓接入的包（首版先保证可出包，编辑器阶段再补）
+
+| 包 | 暂缓原因 | 后续 |
+|---|---|---|
+| com.unity.services.vivox 16.10.0 | 语音服务，首版无语音入口 | 队伍语音阶段引入 |
+| com.unity.multiplayer.tools 1.1.0 | 拉取 collections 1.1.0，与 Transport 1.2.4 冲突 | 编辑器调试阶段再评估 |
+| com.unity.terrain-tools 3.0.0-preview | 预览版编辑器 API 与 2022.3 不兼容（IOnInspectorGUI/TerrainPaintTool 解析不到） | 用兼容版本或在编辑器内手工塑形 |
+| com.unity.animation.rigging | 暂未用到骨骼约束 | IK/动画细化阶段引入 |
+| com.unity.addressables 1.21.20 | 地图分块流式加载尚未实现 | 大地图内存优化阶段引入 |
+| com.unity.probuilder 5.2.0 | 编辑器拼装，出包运行时不需要 | 原型拼装阶段引入 |
+| com.unity.timeline 1.7.6 | 开场过场动画尚未实现 | 开场动画阶段引入 |
 
 ## 三、网络架构（硬性规则，勿违反）
 

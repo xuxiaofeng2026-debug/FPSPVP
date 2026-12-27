@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace COVEPVP.Net
 {
     /// <summary>

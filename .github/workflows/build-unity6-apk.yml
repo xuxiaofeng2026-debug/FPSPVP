@@ -24,11 +24,9 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk || true
 
-      - uses: actions/cache@v4
-        with:
-          path: unity6/Library
-          key: Library-Unity6-Android-${{ hashFiles('unity6/Packages/**', 'unity6/ProjectSettings/**') }}
-          restore-keys: Library-Unity6-Android-
+      # 注意：不在 CI 缓存 unity6/Library。
+      # 陈旧的 Bee/ScriptAssemblies 缓存会让脚本被错误地排除出编译集，导致 CS0246 类型找不到；
+      # 每次构建都由 Unity 重新生成 Library，保证脚本清单与 manifest 一致。
 
       - name: 配置 Gradle 重试（规避 Maven 429）
         run: |
