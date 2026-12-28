@@ -98,7 +98,7 @@ public class PlayerFPS : MonoBehaviour
         ChuteOpen = false;
         if (Chute != null) Chute.gameObject.SetActive(false);
         if (Cam != null) { Cam.transform.localPosition = new Vector3(0f, 1.62f, 0f); }
-        if (Weapon != null) Weapon.ForceView();
+        if (Weapon != null) Weapon.ForceView(true);
     }
 
     public void Init(ErangelGenerator world)
