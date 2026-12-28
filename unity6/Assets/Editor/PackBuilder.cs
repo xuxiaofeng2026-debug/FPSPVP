@@ -53,7 +53,7 @@ public static class PackBuilder
             var manifest = BuildPipeline.BuildAssetBundles(
                 OutDir,
                 new[] { build },
-                BuildAssetBundleOptions.ChunkBasedCompression,
+                BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StripUnusedAssets,
                 BuildTarget.Android);
 
             string path = Path.Combine(OutDir, BundleName);

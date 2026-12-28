@@ -87,6 +87,20 @@ public class PlayerFPS : MonoBehaviour
         return World.SampleHeight(p);
     }
 
+    /// <summary>就地复活（联机层 ClientRpc 调用；单机不触发）。</summary>
+    public void RespawnInPlace(Vector3 pos)
+    {
+        transform.position = pos;
+        Health = MaxHealth;
+        Dead = false;
+        Mode = State.Ground;
+        Landed = true;
+        ChuteOpen = false;
+        if (Chute != null) Chute.gameObject.SetActive(false);
+        if (Cam != null) { Cam.transform.localPosition = new Vector3(0f, 1.62f, 0f); }
+        if (Weapon != null) Weapon.ForceView();
+    }
+
     public void Init(ErangelGenerator world)
     {
         World = world;
@@ -151,10 +165,6 @@ public class PlayerFPS : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
-
-        // 远端由 NGO 驱动，本机控制器不处理输入/移动/相机。
-        if (IsRemote) return;
-        if (World == null) return;
 
         if (Mode == State.Dead)
         {
@@ -484,24 +494,5 @@ public class PlayerFPS : MonoBehaviour
         Cursor.visible = true;
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-    }
-
-    /// <summary>联机重生：不清场景，就地复活到指定出生点并恢复满血满甲。</summary>
-    public void RespawnInPlace(Vector3 spawn)
-    {
-        Dead = false;
-        Health = MaxHealth;
-        Armor = 0f;
-        Landed = true;
-        ChuteOpen = false;
-        Mode = State.Ground;
-        if (cc != null) cc.enabled = true;
-        transform.position = spawn;
-        if (cc != null) cc.Move(Vector3.zero);
-        vy = 0f;
-        airVel = Vector3.zero;
-        FireHeld = AimHeld = false;
-        JumpQueued = ReloadRequested = SwapRequested = false;
-        if (Weapon != null) Weapon.ResetAmmo();
     }
 }

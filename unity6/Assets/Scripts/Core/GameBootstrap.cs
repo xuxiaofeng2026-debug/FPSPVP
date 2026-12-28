@@ -55,14 +55,10 @@ public class GameBootstrap : MonoBehaviour
         try { SetupLighting(); }
         catch (Exception e) { BootDiag.Error("光照", e); }
 
-        // 本地设置存档（音量/画质/灵敏度）：读取并应用一次，断线重开保留。
-        try { SettingsStore.Load(); }
-        catch (Exception e) { BootDiag.Error("设置存档", e); }
-
         // 1.5 高清资源包（APK 之外的素材）：命中缓存直接加载，否则下载；失败静默回退内置贴图
         IEnumerator pack = null;
         try { pack = AssetPack.Ensure(); }
-        catch (Exception e) { BootDiag.Error("资源包", e); }
+        catch (Exception e) { Debug.LogWarning("[COVEPVP] 资源包初始化: " + e.Message); }
 
         if (pack != null)
         {
@@ -71,11 +67,15 @@ public class GameBootstrap : MonoBehaviour
                 bool moved;
                 try { moved = pack.MoveNext(); }
                 catch (Exception e) { Debug.LogWarning("[COVEPVP] 资源包: " + e.Message); break; }
-                BootDiag.Step(AssetPack.Status, 0.02f + AssetPack.Progress * 0.04f);
+
+                try { BootDiag.Step(AssetPack.Status, 0.02f + AssetPack.Progress * 0.04f); } catch { }
                 if (!moved) break;
-                yield return pack.Current;
+
+                object cur = null;
+                try { cur = pack.Current; } catch { }
+                yield return cur;
             }
-            BootDiag.Step(AssetPack.Ready ? "资源包已就绪" : "使用内置贴图", 0.07f);
+            try { BootDiag.Step(AssetPack.Ready ? "资源包已就绪" : "使用内置贴图", 0.07f); } catch { }
         }
 
         // 2. 世界（分帧生成，失败则退化为平地，保证还能玩）
@@ -120,7 +120,6 @@ public class GameBootstrap : MonoBehaviour
             var playerGO = new GameObject("Player");
             Player = playerGO.AddComponent<PlayerFPS>();
             Player.Init(World);
-            SettingsStore.ApplyTo(Player);
             if (Player.Cam != null)
             {
                 Player.Cam.clearFlags = CameraClearFlags.SolidColor;
@@ -154,10 +153,6 @@ public class GameBootstrap : MonoBehaviour
             {
                 Hud = gameObject.AddComponent<HudUI>();
                 Hud.Init(Player, BR);
-
-                // 俯视小地图（纯表现层）：队友/敌方/安全圈/空投。
-                var radar = gameObject.AddComponent<MinimapRadar>();
-                radar.Init(Player.transform);
             }
             catch (Exception e) { BootDiag.Error("HUD", e); }
         }
