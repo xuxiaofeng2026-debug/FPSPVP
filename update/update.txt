@@ -1,8 +1,8 @@
-version=4.1.2
-pck=https://aka.doubaocdn.com/s/YAABVnVDxb
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_4.1.2.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_4.1.2.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_4.1.2.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_4.1.2.pck
+version=4.1.3
+pck=https://aka.doubaocdn.com/s/Jrhgt58zVN
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_4.1.3.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_4.1.3.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_4.1.3.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_4.1.3.pck
 pck6=https://github.com/xuxiaofeng2026-debug/latest/download/patch.pck
-notes=4.1.2：开镜改成真枪机械瞄具（枪械包里的枪不带瞄准镜，机瞄不再挂镜片，后照门缺口正对屏幕中心）；开火火光重做——火舌、火星、硝烟都从真实枪管口喷出，位置与枪模零误差；大厅「枪械库」可切换包里全部 19 把枪（AK47/M4A1/SCARL/AN94/G36/GROZA/M14/M249、AWM/M24/98K/M82A1、MiniUzi、M1014/M1873/M1917、M9/G18/沙鹰）；双手重做为真实战术手套+变径前臂+袖口褶皱，握把与护木落点按枪模实测对齐。
+notes=4.1.3：修复开镜后枪身/武器消失（真枪模被误判成有光学瞄具，开镜遮挡逻辑把整枪藏了）；第三人称手里的枪改挂在右手骨架上，两只手真正握住枪，不再悬空穿模；第三视角枪模不再带上第一人称那双手；敌军普通兵改用可动骨架（会走会摆腿、会举枪瞄准，不再是一整块僵硬的模型）；进入游戏新增开屏「智恨网络科技」。
