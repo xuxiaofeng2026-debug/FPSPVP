@@ -13,7 +13,7 @@ using UnityEngine.Networking;
 public static class AssetPack
 {
     /// <summary>资源包版本：内容有变动时 +1，旧缓存会被丢弃重下。</summary>
-    public const int PackVersion = 4;
+    public const int PackVersion = 5;
     public const string BundleName = "covpvp_pack.unity3d";
 
     /// <summary>资源包地址（按顺序尝试，第一个成功即停）。</summary>
@@ -173,6 +173,15 @@ public static class AssetPack
         Texture2D t = Load<Texture2D>(key + "_n.jpg");
         if (t == null) t = Load<Texture2D>(key + "_n.png");
         return t;
+    }
+
+    /// <summary>取资源包里的真实模型（Poly Haven CC0 扫描道具，导入后为 <name>_1k.fbx）。</summary>
+    public static GameObject Model(string name)
+    {
+        if (!Ready || string.IsNullOrEmpty(name)) return null;
+        GameObject go = Load<GameObject>(name + "_1k.fbx");
+        if (go != null) return go;
+        return Load<GameObject>(name + ".fbx");
     }
 
     public static void Unload()

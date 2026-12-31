@@ -56,6 +56,34 @@ jobs:
           du -sh unity6/Assets/AssetPacks/Tex || true
           ls -lh unity6/Assets/AssetPacks/Tex || true
 
+      # CC0 3D 模型：Poly Haven 扫描道具（军用木箱/路障/油桶/岩石），1K fbx + 贴图
+      - name: 拉取 CC0 3D 模型素材
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.request
+          base = "unity6/Assets/AssetPacks/Models"
+          assets = ["wooden_military_crate", "old_military_crate", "concrete_road_barrier",
+                    "barrel_03", "plastic_crate_01", "rock_07"]
+          def get(u):
+              r = urllib.request.Request(u, headers={"User-Agent": "covpvp"})
+              return urllib.request.urlopen(r, timeout=120).read()
+          for a in assets:
+              d = os.path.join(base, a)
+              os.makedirs(os.path.join(d, "textures"), exist_ok=True)
+              try:
+                  f = json.loads(get("https://api.polyhaven.com/files/" + a))
+                  fbx = f["fbx"]["1k"]["fbx"]
+                  open(os.path.join(d, a + "_1k.fbx"), "wb").write(get(fbx["url"]))
+                  for name, info in fbx.get("include", {}).items():
+                      fn = os.path.join(d, name)
+                      os.makedirs(os.path.dirname(fn), exist_ok=True)
+                      open(fn, "wb").write(get(info["url"]))
+                  print("ok", a)
+              except Exception as e:
+                  print("skip", a, e)
+          EOF
+          du -sh unity6/Assets/AssetPacks/Models || true
+
       - name: 配置 Gradle 重试（规避 Maven 429）
         run: |
           mkdir -p "$HOME/.gradle"

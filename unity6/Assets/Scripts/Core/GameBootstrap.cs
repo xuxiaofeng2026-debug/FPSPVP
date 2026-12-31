@@ -14,7 +14,7 @@ public class GameBootstrap : MonoBehaviour
     public BattleRoyaleManager BR;
     public HudUI Hud;
 
-    public static string BuildTag = "v2.2-assetpack";
+    public static string BuildTag = "v2.3-realprops";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoBoot()
@@ -113,6 +113,14 @@ public class GameBootstrap : MonoBehaviour
 
         BootDiag.Step("放置玩家", 0.88f);
         yield return null;
+
+        // 2.5 真实道具（资源包里的 CC0 扫描模型：军用木箱/路障/油桶/岩石）
+        try
+        {
+            var props = gameObject.AddComponent<PropsLayer>();
+            props.Scatter(World);
+        }
+        catch (Exception e) { BootDiag.Error("真实道具", e); }
 
         // 3. 玩家
         try
