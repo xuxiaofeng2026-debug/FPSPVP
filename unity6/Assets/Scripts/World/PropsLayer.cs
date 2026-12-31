@@ -56,6 +56,7 @@ public class PropsLayer : MonoBehaviour
                 catch { continue; }
                 if (go == null) continue;
 
+                NormalizeScale(go, 2.6f);
                 AddCollider(go);
                 TotalOptimize(go);
                 total++;
@@ -64,6 +65,30 @@ public class PropsLayer : MonoBehaviour
 
         Spawned = total;
         Debug.Log("[COVEPVP] 真实道具实例数=" + total);
+    }
+
+    /// <summary>外部模型单位可能不是米：按包围盒把过大的模型收到合理尺寸。</summary>
+    static void NormalizeScale(GameObject go, float maxHeight)
+    {
+        try
+        {
+            var rends = go.GetComponentsInChildren<Renderer>();
+            if (rends == null || rends.Length == 0) return;
+            Bounds b = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
+            float h = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+            if (h > maxHeight && h > 0.001f)
+            {
+                float k = maxHeight / h;
+                go.transform.localScale = go.transform.localScale * k;
+            }
+            else if (h < 0.05f && h > 0.0001f)
+            {
+                float k = 0.5f / h;
+                go.transform.localScale = go.transform.localScale * k;
+            }
+        }
+        catch { }
     }
 
     static void AddCollider(GameObject go)
