@@ -1,8 +1,8 @@
-version=4.1.1
-pck=https://aka.doubaocdn.com/s/y8CftIkTDO
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_4.1.1.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_4.1.1.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_4.1.1.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_4.1.1.pck
+version=4.1.2
+pck=https://aka.doubaocdn.com/s/YAABVnVDxb
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_4.1.2.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_4.1.2.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_4.1.2.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_4.1.2.pck
 pck6=https://github.com/xuxiaofeng2026-debug/latest/download/patch.pck
-notes=4.1.1：枪械全部换成真实枪械模型（AK47、M4A1、SCARL、AWM、M1014、MiniUzi、M9、G18、沙漠之鹰等 30 把，木质护木与金属机匣全部贴图质感，按真实比例摆位，双手正好握住握把与护木）；敌军持续使用斯巴达写实人物模型；大厅第三张地图「废墟城区」用真实战后城市模型；枪身新增磨损金属贴图并自动清理悬空零件。
+notes=4.1.2：开镜改成真枪机械瞄具（枪械包里的枪不带瞄准镜，机瞄不再挂镜片，后照门缺口正对屏幕中心）；开火火光重做——火舌、火星、硝烟都从真实枪管口喷出，位置与枪模零误差；大厅「枪械库」可切换包里全部 19 把枪（AK47/M4A1/SCARL/AN94/G36/GROZA/M14/M249、AWM/M24/98K/M82A1、MiniUzi、M1014/M1873/M1917、M9/G18/沙鹰）；双手重做为真实战术手套+变径前臂+袖口褶皱，握把与护木落点按枪模实测对齐。
