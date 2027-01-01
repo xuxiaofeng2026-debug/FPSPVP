@@ -57,7 +57,7 @@ namespace BR
             BuildPause(safeRoot);
             BuildMinimap();
             ApplySafeArea();
-            UpdateRects();
+            UpdateRects(true);
         }
 
         static Font LoadFont()
@@ -380,10 +380,10 @@ namespace BR
             safeRoot.offsetMin = Vector2.zero; safeRoot.offsetMax = Vector2.zero;
         }
 
-        public static void UpdateRects()
+        public static void UpdateRects(bool rebuild = false)
         {
             if (canvas == null) return;
-            Canvas.ForceUpdateCanvases();
+            if (rebuild) Canvas.ForceUpdateCanvases();
             // 摇杆触发区（底部左侧）
             if (joyZone != null)
             {
@@ -420,16 +420,18 @@ namespace BR
         {
             if (canvas == null) return;
             int sw = Screen.width, sh = Screen.height;
-            if (sw != _lastW || sh != _lastH) { _lastW = sw; _lastH = sh; ApplySafeArea(); UpdateRects(); }
+            if (sw != _lastW || sh != _lastH) { _lastW = sw; _lastH = sh; ApplySafeArea(); UpdateRects(true); }
+            // 每帧重算点击区域：CanvasScaler 的 scaleFactor 首帧后才生效，缓存矩形会与真实显示位置错位导致点击全部落空
+            UpdateRects();
             BRGame.Phase ph = BRGame.phase;
             bool menu = ph == BRGame.Phase.Menu;
             bool result = ph == BRGame.Phase.Result;
             bool paused = BRGame.paused;
 
-            if (menuPanel.gameObject.activeSelf != menu) { menuPanel.gameObject.SetActive(menu); UpdateRects(); }
-            if (hudPanel.gameObject.activeSelf != (!menu && !result)) { hudPanel.gameObject.SetActive(!menu && !result); UpdateRects(); }
-            if (resultPanel.gameObject.activeSelf != result) { resultPanel.gameObject.SetActive(result); UpdateRects(); }
-            if (pausePanel.gameObject.activeSelf != paused) { pausePanel.gameObject.SetActive(paused); UpdateRects(); }
+            if (menuPanel.gameObject.activeSelf != menu) { menuPanel.gameObject.SetActive(menu); UpdateRects(true); }
+            if (hudPanel.gameObject.activeSelf != (!menu && !result)) { hudPanel.gameObject.SetActive(!menu && !result); UpdateRects(true); }
+            if (resultPanel.gameObject.activeSelf != result) { resultPanel.gameObject.SetActive(result); UpdateRects(true); }
+            if (pausePanel.gameObject.activeSelf != paused) { pausePanel.gameObject.SetActive(paused); UpdateRects(true); }
 
             if (Inp.Pressed(Inp.Help) && helpPanel != null) { helpPanel.gameObject.SetActive(!helpPanel.gameObject.activeSelf); }
 
@@ -449,6 +451,12 @@ namespace BR
                 bool helpOpen = helpPanel != null && helpPanel.gameObject.activeSelf;
                 Inp.btnOn[Inp.Start] = !helpOpen;
                 if (Inp.Pressed(Inp.Start) && !helpOpen) BRGame.StartMatch();
+                // 兜底：即使按钮命中失败，点屏幕空白处也能开始对局 / 关闭说明页
+                else if (Inp.tapMiss)
+                {
+                    if (helpOpen) helpPanel.gameObject.SetActive(false);
+                    else BRGame.StartMatch();
+                }
                 return;
             }
             if (result)

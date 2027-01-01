@@ -30,6 +30,8 @@ namespace BR
         public static float touchSens = 0.012f;
         public static float mouseSens = 0.09f;
         static int mouseBtn = 0;
+        /// <summary>本帧有一次"点在空白处"的点击（未被任何 HUD 按钮命中），供菜单做兜底</summary>
+        public static bool tapMiss;
 
         public static void Reset()
         {
@@ -43,6 +45,7 @@ namespace BR
         public static void Update()
         {
             look = Vector2.zero;
+            tapMiss = false;
             // ---------------- 键鼠（编辑器 / PC 调试） ----------------
             float kx = 0f, ky = 0f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) kx -= 1f;
@@ -65,7 +68,7 @@ namespace BR
             {
                 int hit = HitButton(Input.mousePosition);
                 if (hit > 0) { mouseBtn = hit; KeyDown(hit); }
-                else KeyDown(Fire);
+                else { KeyDown(Fire); tapMiss = true; }
             }
             if (Input.GetMouseButtonUp(0))
             {
@@ -113,7 +116,7 @@ namespace BR
                     {
                         fRole[f] = 2; fStart[f] = p; fLast[f] = p;
                     }
-                    else fRole[f] = 0;
+                    else { fRole[f] = 0; tapMiss = true; }
                 }
                 else if (t.phase == TouchPhase.Moved || t.phase == TouchPhase.Stationary)
                 {
