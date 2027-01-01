@@ -1,0 +1,12 @@
+space|dark|8e939c
+space|metalDark|c9ced6
+space|metalRed|e0693a
+space|metal|dfe4ea
+nature|dirt|8a6f4e
+nature|grass|5c8a45
+nature|leafsDark|3a6b32
+nature|leafsGreen|4f8f3a
+nature|rock|8e9094
+nature|rockDark|6e7276
+nature|woodBark|6b4a2f
+nature|woodBarkDark|55381f
