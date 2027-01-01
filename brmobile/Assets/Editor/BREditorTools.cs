@@ -130,7 +130,7 @@ namespace BR.EditorTools
             };
             var report = BuildPipeline.BuildPlayer(opt);
             Debug.Log("[BR] CI 构建结果: " + report.summary.result + " 大小: " + (report.summary.totalSize / 1024 / 1024) + " MB");
-            if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
         [MenuItem("BR/④ 构建 Windows 预览版")]
